@@ -90,7 +90,7 @@ def abrir_dashboard():
     logger.info("Abrindo dashboard")
     janela = tk.Tk()
     configurar_tabelas()
-    janela.title("Painel de Gestão de Produtos — LucroVision")
+    janela.title("Painel de Gestão de Produtos")
     janela.geometry("1280x820")
     try:
         janela.state("zoomed")
@@ -238,11 +238,11 @@ def abrir_dashboard():
 
     tk.Label(
         frame_header,
-        text="Painel Administrativo — LucroVision",
+        text="Painel Administrativo",
         font=("Segoe UI", 26, "bold"),
         bg="#FFFFFF",
         fg="#1f2937",
-    ).pack(side=tk.CENTER, padx=(12, 0), pady=4)
+    ).pack(side=tk.LEFT, padx=(12, 0), pady=4)
 
     # ===== FRAME PRINCIPAL =====
     frame_main = tk.Frame(janela, bg="#f0f0f0")
