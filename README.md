@@ -33,13 +33,13 @@ python -m venv venv
 python -m pip install -r requirements.txt
 ```
 
-Inicie o painel administrativo local:
+Inicie o aplicativo:
 
 ```powershell
 python main.py
 ```
 
-No primeiro acesso local, escolha **Criar administrador** para configurar a conta inicial.
+No primeiro acesso local, escolha **Criar administrador** para configurar a conta inicial. Depois do login, o aplicativo direciona cada perfil automaticamente: `admin` abre o dashboard e `caixa` abre a tela de registro de vendas. Sem configurar a API, os dados ficam no banco SQLite local deste computador.
 
 ## Operação em dois computadores
 
@@ -62,7 +62,7 @@ $env:LUCROVISOR_API_URL = "http://192.168.0.10:8000"
 python main.py
 ```
 
-Troque `192.168.0.10` pelo IPv4 real. No primeiro acesso à base central, crie o administrador pela tela de login.
+Troque `192.168.0.10` pelo IPv4 real. No primeiro acesso à base central, crie o administrador pela tela de login. O `main.py` pode ser usado por ambos os perfis: após autenticar, `admin` abre o dashboard e `caixa` abre diretamente a tela de vendas.
 
 ### Computador caixa
 
@@ -74,7 +74,7 @@ $env:LUCROVISOR_API_URL = "http://192.168.0.10:8000"
 python caixa_main.py
 ```
 
-O programa do caixa solicita login. No painel administrativo, abra **Usuários** para cadastrar funcionários com perfil `caixa` ou outros administradores.
+O `caixa_main.py` é a entrada dedicada ao caixa: solicita login pela API e abre a tela de vendas. Ele exige `LUCROVISOR_API_URL`; para usar a entrada geral com direcionamento automático por perfil, execute `python main.py` no lugar dele. No painel administrativo, abra **Usuários** para cadastrar funcionários com perfil `caixa` ou outros administradores.
 
 | Perfil | Permissões |
 |---|---|
@@ -114,8 +114,8 @@ O build inclui CustomTkinter e os arquivos de tema necessários. Para o caixa, a
 ## Estrutura
 
 ```text
-main.py              Inicialização do painel administrativo
-caixa_main.py        Login e entrada dedicada do caixa
+main.py              Inicialização, login e direcionamento por perfil
+caixa_main.py        Login via API e entrada focada em vendas
 ui_compat.py         Tema e adaptação dos widgets CustomTkinter
 dashboard.py         Dashboard administrativo
 cadastro_produto.py  Cadastro de produtos
