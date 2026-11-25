@@ -18,6 +18,13 @@ def _normalizar_categoria(categoria):
     return categoria_limpa.title()
 
 
+def normalizar_nome_produto(nome):
+    """Remove espaços extras e aplica capitalização de frase ao nome."""
+    if nome is None:
+        return ""
+    return " ".join(str(nome).split()).capitalize()
+
+
 def _obter_diretorio_dados():
     """
     Retorna um diretório persistente para armazenar dados do aplicativo.
@@ -111,6 +118,33 @@ def _migrar_historico_vendas_legado(cursor_banco):
         )
     if registros_legados:
         logger.info("Histórico de vendas legado migrado: %s linha(s)", len(registros_legados))
+
+
+def _normalizar_nomes_produtos(cursor_banco):
+    """Padroniza nomes sem causar colisões na restrição UNIQUE existente."""
+    cursor_banco.execute("SELECT id, nome FROM produtos ORDER BY id")
+    produtos = cursor_banco.fetchall()
+    nomes_normalizados = [(produto_id, nome, normalizar_nome_produto(nome)) for produto_id, nome in produtos]
+    ocorrencias = {}
+    for _produto_id, _nome, nome_normalizado in nomes_normalizados:
+        chave = nome_normalizado.casefold()
+        ocorrencias[chave] = ocorrencias.get(chave, 0) + 1
+
+    atualizados = 0
+    for produto_id, nome_original, nome_normalizado in nomes_normalizados:
+        if nome_original == nome_normalizado:
+            continue
+        if ocorrencias[nome_normalizado.casefold()] > 1:
+            logger.warning(
+                "Nome do produto id=%s não normalizado por colisão com outro produto: '%s'",
+                produto_id,
+                nome_original,
+            )
+            continue
+        cursor_banco.execute("UPDATE produtos SET nome = ? WHERE id = ?", (nome_normalizado, produto_id))
+        atualizados += 1
+    if atualizados:
+        logger.info("Nomes de produtos normalizados: %s", atualizados)
 
 
 def criar_backup():
@@ -268,6 +302,7 @@ def criar_tabelas():
                 )
                 categorias_atualizadas += 1
 
+        _normalizar_nomes_produtos(cursor_banco)
         _migrar_historico_vendas_legado(cursor_banco)
 
         conexao_banco.commit()

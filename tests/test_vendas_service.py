@@ -6,6 +6,7 @@ import pytest
 import database
 import api_server
 import relatorios_data
+from database import normalizar_nome_produto
 from vendas_service import (
     ChaveIdempotenciaEmConflito,
     EstoqueInsuficiente,
@@ -33,6 +34,11 @@ def preparar_banco(tmp_path, monkeypatch, quantidade=10):
     conexao.commit()
     conexao.close()
     return caminho
+
+
+def test_normalizar_nome_produto_aplica_capitalize():
+    assert normalizar_nome_produto("  coca-cola  ") == "Coca-cola"
+    assert normalizar_nome_produto("REFRIGERANTE   COLA") == "Refrigerante cola"
 
 
 def test_venda_grava_operador_pagamento_precos_e_atualiza_estoque(tmp_path, monkeypatch):
@@ -187,6 +193,65 @@ def test_migracao_importa_historico_legado_uma_unica_vez(tmp_path, monkeypatch):
     assert detalhe["data_venda"] == "2024-05-12"
     assert detalhe["itens"][0]["produto"] == "Café"
     assert detalhe["itens"][0]["preco_unitario"] == 2.5
+
+
+def test_migracao_normaliza_nomes_existentes_sem_colisao(tmp_path, monkeypatch):
+    caminho = preparar_banco(tmp_path, monkeypatch)
+    conexao = sqlite3.connect(caminho)
+    conexao.execute("UPDATE produtos SET nome = 'coca-cola' WHERE id = 1")
+    conexao.commit()
+    conexao.close()
+
+    database.criar_tabelas()
+
+    conexao = sqlite3.connect(caminho)
+    nome = conexao.execute("SELECT nome FROM produtos WHERE id = 1").fetchone()[0]
+    conexao.close()
+    assert nome == "Coca-cola"
+
+
+def test_migracao_preserva_nomes_que_colidiriam_apos_capitalize(tmp_path, monkeypatch):
+    caminho = preparar_banco(tmp_path, monkeypatch)
+    conexao = sqlite3.connect(caminho)
+    conexao.execute("UPDATE produtos SET nome = 'coca-cola' WHERE id = 1")
+    conexao.execute(
+        """
+        INSERT INTO produtos
+            (nome, categoria, preco_custo, preco_venda, quantidade, estoque_minimo, validade)
+        VALUES ('COCA-COLA', 'Bebidas', 1, 2, 5, 1, '2027-12')
+        """
+    )
+    conexao.commit()
+    conexao.close()
+
+    database.criar_tabelas()
+
+    conexao = sqlite3.connect(caminho)
+    nomes = [row[0] for row in conexao.execute("SELECT nome FROM produtos ORDER BY id")]
+    conexao.close()
+    assert nomes == ["coca-cola", "COCA-COLA"]
+
+
+def test_api_padroniza_nome_de_produto(tmp_path, monkeypatch):
+    caminho = preparar_banco(tmp_path, monkeypatch)
+    payload = api_server.ProdutoIn(
+        nome="  coca-cola  ",
+        categoria=" bebidas ",
+        codigo_barras=None,
+        preco_custo=1.5,
+        preco_venda=2.5,
+        quantidade=4,
+        estoque_minimo=1,
+        validade="",
+    )
+
+    resposta = api_server.produto_salvar(payload, {"perfil": "admin"})
+
+    assert resposta["resultado"] == "criado"
+    conexao = sqlite3.connect(caminho)
+    produto = conexao.execute("SELECT nome, categoria FROM produtos WHERE id = 2").fetchone()
+    conexao.close()
+    assert produto == ("Coca-cola", "Bebidas")
 
 
 def test_api_registra_operador_autenticado_e_usa_mesmo_servico(tmp_path, monkeypatch):

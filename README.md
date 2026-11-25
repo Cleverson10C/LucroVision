@@ -8,6 +8,7 @@ Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A i
 - Login com senhas protegidas por PBKDF2-SHA256 e migração de senhas antigas no primeiro acesso.
 - Perfis `admin` e `caixa`, validados também pela API.
 - Cadastro e atualização de produtos, código de barras, validade e média ponderada de custo/preço.
+- Nomes de produtos normalizados com capitalização de frase (por exemplo, `coca-cola` vira `Coca-cola`).
 - Formulário de cadastro de produtos em duas colunas, com placeholders de exemplo e alinhado ao visual das demais janelas.
 - Estoque baixo, dashboard, itens mais vendidos, produtos próximos do vencimento e relatórios de lucratividade.
 - Vendas com múltiplos produtos, leitor de código de barras e baixa de estoque.

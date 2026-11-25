@@ -1,6 +1,6 @@
 from ui_compat import tk
 from tkinter import messagebox
-from database import conectar
+from database import conectar, normalizar_nome_produto
 import logging
 from api_client import api_habilitada, salvar_produto as api_salvar_produto
 
@@ -71,7 +71,7 @@ def tela_cadastro():
             estoque_minimo_produto = converter_quantidade(campo_estoque_minimo.get().strip())
             
             # Validações de campos obrigatórios
-            nome_produto = campo_nome.get().strip()
+            nome_produto = normalizar_nome_produto(campo_nome.get())
             if not nome_produto:
                 logger.warning("Cadastro de produto falhou: nome obrigatorio vazio")
                 messagebox.showerror("Erro", "O nome do produto é obrigatório!")

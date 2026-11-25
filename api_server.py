@@ -8,7 +8,13 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from database import conectar, criar_backup, criar_tabelas, iniciar_backups_automaticos
+from database import (
+    conectar,
+    criar_backup,
+    criar_tabelas,
+    iniciar_backups_automaticos,
+    normalizar_nome_produto,
+)
 from security import gerar_hash_senha, verificar_hash_senha
 from vendas_service import (
     ChaveIdempotenciaEmConflito,
@@ -311,7 +317,7 @@ def produto_por_codigo(codigo: str, _usuario=Depends(_usuario_atual)):
 
 @app.post("/produtos/salvar")
 def produto_salvar(payload: ProdutoIn, _usuario=Depends(_exigir_admin)):
-    nome_produto = payload.nome.strip()
+    nome_produto = normalizar_nome_produto(payload.nome)
     categoria = _normalizar_categoria(payload.categoria)
     codigo_barras = payload.codigo_barras.strip() if payload.codigo_barras else None
     if not codigo_barras:
