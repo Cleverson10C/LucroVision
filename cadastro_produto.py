@@ -227,20 +227,20 @@ def tela_cadastro():
     
     # Definir campos do formulário
     campos_formulario = [
-        ("Nome do produto", "campo_nome", 0, 0, 2),
-        ("Categoria", "campo_categoria", 2, 0, 1),
-        ("Código de barras", "campo_codigo_barras", 2, 1, 1),
-        ("Preço de custo (R$)", "campo_preco_custo", 4, 0, 1),
-        ("Preço de venda (R$)", "campo_preco_venda", 4, 1, 1),
-        ("Quantidade inicial", "campo_quantidade", 6, 0, 1),
-        ("Estoque mínimo", "campo_estoque_minimo", 6, 1, 1),
-        ("Validade (MM/AAAA)", "campo_validade", 8, 0, 1),
+        ("Nome do produto", "campo_nome", 0, 0, 2, "Ex.: Arroz tipo 1"),
+        ("Categoria", "campo_categoria", 2, 0, 1, "Ex.: Mercearia ou Carnes"),
+        ("Código de barras", "campo_codigo_barras", 2, 1, 1, "Opcional: digite ou leia o código"),
+        ("Preço de custo (R$)", "campo_preco_custo", 4, 0, 1, "Ex.: 18,50"),
+        ("Preço de venda (R$)", "campo_preco_venda", 4, 1, 1, "Ex.: 24,90"),
+        ("Quantidade inicial", "campo_quantidade", 6, 0, 1, "Ex.: 10 unidades ou 0,350 kg"),
+        ("Estoque mínimo", "campo_estoque_minimo", 6, 1, 1, "Ex.: 2 unidades ou 0,500 kg"),
+        ("Validade (MM/AAAA)", "campo_validade", 8, 0, 1, "Opcional: 12/2027"),
     ]
 
     # Criar campos de entrada
     campos_entrada = {}
     labels_campos = {}
-    for rotulo_campo, nome_variavel, linha, coluna, coluna_span in campos_formulario:
+    for rotulo_campo, nome_variavel, linha, coluna, coluna_span, placeholder in campos_formulario:
         labels_campos[nome_variavel] = tk.Label(
             frame_formulario,
             text=rotulo_campo,
@@ -261,6 +261,7 @@ def tela_cadastro():
             width=360,
             height=42,
             font=("Segoe UI", 14),
+            placeholder_text=placeholder,
         )
         campos_entrada[nome_variavel].grid(
             row=linha + 1,
