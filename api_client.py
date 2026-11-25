@@ -6,12 +6,17 @@ import requests
 logger = logging.getLogger(__name__)
 _access_token = ""
 _perfil = ""
+_usuario = ""
 
 def perfil_atual() -> str:
     return _perfil
 
+
+def usuario_atual() -> str:
+    return _usuario
+
 def encerrar_sessao() -> None:
-    global _access_token, _perfil
+    global _access_token, _perfil, _usuario
     if _access_token:
         try:
             _request("POST", "/auth/logout")
@@ -19,6 +24,7 @@ def encerrar_sessao() -> None:
             logger.warning("Não foi possível revogar a sessão no servidor")
     _access_token = ""
     _perfil = ""
+    _usuario = ""
 
 def api_url() -> str:
     return os.environ.get("LUCROVISOR_API_URL", "").strip().rstrip("/")
@@ -39,14 +45,16 @@ def _request(method: str, path: str, *, params=None, json=None, timeout: int = 8
     return resposta.json()
 
 def login(usuario: str, senha: str) -> bool:
-    global _access_token, _perfil
+    global _access_token, _perfil, _usuario
     data = _request("POST", "/auth/login", json={"usuario": usuario, "senha": senha})
     if data.get("autenticado"):
         _access_token = data.get("access_token", "")
         _perfil = data.get("perfil", "caixa")
+        _usuario = usuario
         return True
     _access_token = ""
     _perfil = ""
+    _usuario = ""
     return False
 
 def cadastrar_usuario(usuario: str, senha: str, perfil: str = "caixa") -> None:
@@ -68,8 +76,28 @@ def produto_por_codigo(codigo: str) -> Dict[str, Any] | None:
     return data.get("item")
 
 
-def registrar_venda(itens: List[Dict[str, Any]], data_venda: str) -> Dict[str, Any]:
-    return _request("POST", "/vendas", json={"itens": itens, "data_venda": data_venda})
+def registrar_venda(
+    itens: List[Dict[str, Any]], forma_pagamento: str, chave_idempotencia: str
+) -> Dict[str, Any]:
+    return _request(
+        "POST",
+        "/vendas",
+        json={
+            "itens": itens,
+            "forma_pagamento": forma_pagamento,
+            "chave_idempotencia": chave_idempotencia,
+        },
+    )
+
+
+def historico_vendas(limite: int = 100, deslocamento: int = 0) -> Dict[str, Any]:
+    return _request(
+        "GET", "/vendas", params={"limite": limite, "deslocamento": deslocamento}
+    )
+
+
+def detalhes_venda(venda_id: int) -> Dict[str, Any]:
+    return _request("GET", f"/vendas/{venda_id}")
 
 def salvar_produto(payload: Dict[str, Any]) -> Dict[str, Any]:
     return _request("POST", "/produtos/salvar", json=payload)

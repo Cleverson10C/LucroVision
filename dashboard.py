@@ -2,6 +2,7 @@ from ui_compat import tk, ttk, configurar_tabelas
 import cadastro_produto
 import estoque
 import relatorios
+import historico_vendas
 import vendas
 from database import conectar
 from datetime import datetime, timedelta
@@ -151,7 +152,10 @@ def abrir_dashboard():
 
                 # Vendas do mês
                 primeiro_dia_mes = datetime.now().replace(day=1).strftime("%Y-%m-%d")
-                cursor.execute("SELECT COUNT(*) FROM vendas WHERE data_venda >= ?", (primeiro_dia_mes,))
+                cursor.execute(
+                    "SELECT COUNT(*) FROM vendas_cabecalho WHERE data_venda >= ? AND status = 'concluida'",
+                    (primeiro_dia_mes,),
+                )
                 vendas_mes = cursor.fetchone()[0]
 
                 # Valor total em estoque
@@ -161,11 +165,11 @@ def abrir_dashboard():
                 # Produtos mais vendidos (últimos 30 dias)
                 data_30_dias = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
                 cursor.execute("""
-                    SELECT p.nome, SUM(v.quantidade) as total
-                    FROM vendas v
-                    JOIN produtos p ON v.produto_id = p.id
-                    WHERE v.data_venda >= ?
-                    GROUP BY p.nome
+                    SELECT i.nome_produto, SUM(i.quantidade) as total
+                    FROM itens_venda i
+                    JOIN vendas_cabecalho h ON h.id = i.venda_id
+                    WHERE h.data_venda >= ? AND h.status = 'concluida'
+                    GROUP BY i.nome_produto
                     ORDER BY total DESC
                 """, (data_30_dias,))
                 mais_vendidos = cursor.fetchall()
@@ -340,6 +344,7 @@ def abrir_dashboard():
     criar_botao(frame_botoes, "Usuários", gerenciar_usuarios, "#475569", "#334155", 0, 1, True)
     criar_botao(frame_botoes, "Atualizar dados", atualizar_dashboard, "#b45309", "#92400e", 1, 1)
     criar_botao(frame_botoes, "Sair do sistema", janela.destroy, "#b91c1c", "#991b1b", 2, 1)
+    criar_botao(frame_botoes, "Histórico de vendas", historico_vendas.tela_historico, "#0f766e", "#115e59", 3, 1, True)
 
     # Atualizar dashboard ao abrir
     atualizar_dashboard()

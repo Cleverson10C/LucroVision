@@ -10,6 +10,9 @@ Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A i
 - Cadastro e atualização de produtos, código de barras, validade e média ponderada de custo/preço.
 - Estoque baixo, dashboard, itens mais vendidos, produtos próximos do vencimento e relatórios de lucratividade.
 - Vendas com múltiplos produtos, leitor de código de barras e baixa de estoque.
+- Registro transacional da venda, com validação de estoque, pagamento, operador e preços/custos preservados no momento da operação.
+- Rejeição de preço desatualizado e chave de idempotência para evitar divergência de valores ou duplicidade em uma requisição repetida.
+- Histórico administrativo paginado com consulta dos itens, valores, forma de pagamento e operador de cada venda.
 - Quantidades fracionadas para Carnes, Frios, Padaria e Hortifruti.
 - API central para compartilhar dados entre computadores na rede local.
 - Cópia de segurança consistente do banco, automática a cada 24 horas.
@@ -91,9 +94,19 @@ O arquivo principal chama-se `comercio.db`.
 - No executável, fica em `%LOCALAPPDATA%\LucroVisor\comercio.db`.
 - `LUCROVISOR_DB_PATH` permite definir outro caminho.
 
-Ao iniciar o painel local ou a API, o LucroVision cria um snapshot SQLite consistente em `backups\comercio-AAAAMMDD-HHMMSS.sqlite3`. Outro backup é criado a cada 24 horas e os arquivos com mais de 30 dias são removidos. Mantenha cópias periódicas em outro disco ou computador.
+Antes de migrar o banco, o LucroVision cria um snapshot SQLite consistente em `backups\comercio-AAAAMMDD-HHMMSS-ffffff.sqlite3` (`ffffff` representa microssegundos). O backup automático também cria uma cópia ao iniciar e a cada 24 horas; arquivos com mais de 30 dias são removidos. Mantenha cópias periódicas em outro disco ou computador.
 
-As tabelas são criadas e migradas na inicialização. Em bancos existentes sem perfil de usuário, a migração atribui `admin` ao usuário mais antigo e `caixa` aos demais. Faça uma cópia do banco antes da primeira atualização.
+As tabelas são criadas e migradas na inicialização. Em bancos existentes sem perfil de usuário, a migração atribui `admin` ao usuário mais antigo e `caixa` aos demais. O histórico antigo de vendas é preservado e importado: cada linha antiga vira uma venda legada individual. Como o formato anterior não guardava operador, pagamento nem preços da época, esses registros aparecem como **Histórico legado** e usam preço/custo atuais do produto como estimativa; relatórios novos usam snapshots reais. Faça uma cópia externa do banco antes da primeira atualização.
+
+## Testes
+
+Execute os testes automatizados na pasta do projeto:
+
+```powershell
+python -m pytest -q
+```
+
+Os testes cobrem login, filtros de estoque, relatórios, migração do histórico legado, snapshots de preços e categorias, preços desatualizados, idempotência, validação de estoque, rollback transacional, paginação e registro pela API.
 
 ## Executáveis
 
@@ -122,6 +135,7 @@ cadastro_produto.py  Cadastro de produtos
 vendas.py            Registro de vendas
 estoque.py           Consulta e filtros do estoque
 relatorios.py        Relatórios de lucratividade
+historico_vendas.py Consulta administrativa do histórico de vendas
 api_server.py        API central FastAPI
 api_client.py        Cliente da API
 database.py          SQLite, migrações e backups

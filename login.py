@@ -5,15 +5,21 @@ import dashboard
 import vendas
 import logging
 from api_client import (api_habilitada, bootstrap_necessario, cadastrar_usuario as api_cadastrar_usuario,
-                        login as api_login, perfil_atual as api_perfil_atual)
+                        login as api_login, perfil_atual as api_perfil_atual,
+                        usuario_atual as api_usuario_atual)
 from api_client import encerrar_sessao as api_encerrar_sessao
 from security import gerar_hash_senha, verificar_hash_senha
 logger = logging.getLogger(__name__)
 _perfil_local = ""
+_usuario_local = ""
 
 
 def perfil_atual():
     return api_perfil_atual() if api_habilitada() else _perfil_local
+
+
+def usuario_atual():
+    return api_usuario_atual() if api_habilitada() else _usuario_local
 
 
 def _cadastrar_usuario_local(usuario, senha):
@@ -33,7 +39,9 @@ def _cadastrar_usuario_local(usuario, senha):
 
 def verificar_login(usuario, senha):
     """Verifica se o usuário e senha são válidos no banco de dados."""
-    global _perfil_local
+    global _perfil_local, _usuario_local
+    _perfil_local = ""
+    _usuario_local = ""
     logger.info("Tentativa de login para usuario '%s'", usuario)
     if api_habilitada():
         try:
@@ -67,6 +75,7 @@ def verificar_login(usuario, senha):
 
     # Suporta usuários antigos com senha em texto puro e migra para hash no primeiro login.
     if "$" in senha_armazenada and verificar_hash_senha(senha, senha_armazenada):
+        _usuario_local = usuario
         logger.info("Login realizado com sucesso para usuario '%s' (hash)", usuario)
         conexao_banco.close()
         return True
@@ -75,6 +84,7 @@ def verificar_login(usuario, senha):
         novo_hash = gerar_hash_senha(senha)
         cursor_banco.execute("UPDATE funcionarios SET senha=? WHERE id=?", (novo_hash, funcionario_id))
         conexao_banco.commit()
+        _usuario_local = usuario
         logger.info("Senha legado migrada para hash para usuario '%s'", usuario)
         logger.info("Login realizado com sucesso para usuario '%s' (migrado)", usuario)
         conexao_banco.close()

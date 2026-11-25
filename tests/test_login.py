@@ -33,6 +33,7 @@ class DummyConnection:
 def test_verificar_login_api_sucesso(monkeypatch):
     monkeypatch.setattr(login, "api_habilitada", lambda: True)
     monkeypatch.setattr(login, "api_login", lambda usuario, senha: True)
+    monkeypatch.setattr(login, "api_perfil_atual", lambda: "caixa")
     assert login.verificar_login("admin", "1234") is True
 
 
@@ -59,7 +60,7 @@ def test_verificar_login_usuario_inexistente(monkeypatch):
 def test_verificar_login_hash_valido(monkeypatch):
     monkeypatch.setattr(login, "api_habilitada", lambda: False)
     senha_hash = gerar_hash_senha("1234")
-    cursor = DummyCursor((10, senha_hash))
+    cursor = DummyCursor((10, senha_hash, "admin"))
     conexao = DummyConnection(cursor)
     monkeypatch.setattr(login, "conectar", lambda: conexao)
 
@@ -69,10 +70,12 @@ def test_verificar_login_hash_valido(monkeypatch):
 
 def test_verificar_login_migra_senha_legado(monkeypatch):
     monkeypatch.setattr(login, "api_habilitada", lambda: False)
-    cursor = DummyCursor((7, "abc123"))
+    cursor = DummyCursor((7, "abc123", "caixa"))
     conexao = DummyConnection(cursor)
     monkeypatch.setattr(login, "conectar", lambda: conexao)
 
     assert login.verificar_login("admin", "abc123") is True
+    assert login.perfil_atual() == "caixa"
+    assert login.usuario_atual() == "admin"
     assert conexao.committed is True
     assert any("UPDATE funcionarios SET senha=?" in query for query, _ in cursor.executed)

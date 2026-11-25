@@ -10,7 +10,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from api_client import api_habilitada
-from database import criar_tabelas, iniciar_backups_automaticos
+from database import criar_backup, criar_tabelas, iniciar_backups_automaticos
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +116,7 @@ if __name__ == "__main__":
         logger.info("Modo API habilitado. Banco local nao sera inicializado neste cliente.")
     else:
         logger.info("Inicializando estrutura do banco de dados")
+        criar_backup()
         criar_tabelas()
         iniciar_backups_automaticos()
     

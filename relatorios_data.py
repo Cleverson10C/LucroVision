@@ -22,12 +22,13 @@ def obter_dados_relatorios():
         cursor_banco = conexao_banco.cursor()
         cursor_banco.execute(
             """
-            SELECT strftime('%Y-%m', data_venda) as mes,
-                   p.nome,
-                   SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_produto
-            FROM vendas v
-            JOIN produtos p ON v.produto_id = p.id
-            GROUP BY mes, p.nome
+            SELECT strftime('%Y-%m', h.data_venda) as mes,
+                   i.nome_produto,
+                   SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_produto
+            FROM itens_venda i
+            JOIN vendas_cabecalho h ON h.id = i.venda_id
+            WHERE h.status = 'concluida'
+            GROUP BY mes, i.nome_produto
             ORDER BY mes DESC, lucro_produto DESC
             """
         )
@@ -35,10 +36,11 @@ def obter_dados_relatorios():
 
         cursor_banco.execute(
             """
-            SELECT strftime('%Y-%m', data_venda) as mes,
-                   SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_total
-            FROM vendas v
-            JOIN produtos p ON v.produto_id = p.id
+            SELECT strftime('%Y-%m', h.data_venda) as mes,
+                   SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_total
+            FROM itens_venda i
+            JOIN vendas_cabecalho h ON h.id = i.venda_id
+            WHERE h.status = 'concluida'
             GROUP BY mes
             ORDER BY mes DESC
             """
@@ -47,12 +49,13 @@ def obter_dados_relatorios():
 
         cursor_banco.execute(
             """
-            SELECT strftime('%Y', data_venda) as ano,
-                   p.categoria,
-                   SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_categoria
-            FROM vendas v
-            JOIN produtos p ON v.produto_id = p.id
-            GROUP BY ano, p.categoria
+            SELECT strftime('%Y', h.data_venda) as ano,
+                   i.categoria_produto,
+                   SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_categoria
+            FROM itens_venda i
+            JOIN vendas_cabecalho h ON h.id = i.venda_id
+            WHERE h.status = 'concluida'
+            GROUP BY ano, i.categoria_produto
             ORDER BY ano DESC, lucro_categoria DESC
             """
         )
@@ -60,10 +63,11 @@ def obter_dados_relatorios():
 
         cursor_banco.execute(
             """
-            SELECT strftime('%Y', data_venda) as ano,
-                   SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_total
-            FROM vendas v
-            JOIN produtos p ON v.produto_id = p.id
+            SELECT strftime('%Y', h.data_venda) as ano,
+                   SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_total
+            FROM itens_venda i
+            JOIN vendas_cabecalho h ON h.id = i.venda_id
+            WHERE h.status = 'concluida'
             GROUP BY ano
             ORDER BY ano DESC
             """

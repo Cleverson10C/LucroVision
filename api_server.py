@@ -2,13 +2,25 @@ import logging
 from datetime import datetime, timedelta
 import secrets
 from typing import List, Optional
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from database import conectar, criar_tabelas, iniciar_backups_automaticos
+from database import conectar, criar_backup, criar_tabelas, iniciar_backups_automaticos
 from security import gerar_hash_senha, verificar_hash_senha
+from vendas_service import (
+    ChaveIdempotenciaEmConflito,
+    EstoqueInsuficiente,
+    ProdutoNaoEncontrado,
+    PrecoAlterado,
+    VendaInvalida,
+    contar_vendas,
+    detalhes_venda,
+    listar_vendas,
+    registrar_venda,
+)
 
 logger = logging.getLogger("lucrovision.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
@@ -45,12 +57,13 @@ class RegisterIn(BaseModel):
 class VendaItemIn(BaseModel):
     id: int
     quantidade: float
-    subtotal: float
+    preco_esperado: Optional[float] = None
 
 
 class VendaIn(BaseModel):
     itens: List[VendaItemIn]
-    data_venda: str
+    forma_pagamento: str = "Não informado"
+    chave_idempotencia: str = Field(default_factory=lambda: uuid4().hex)
 
 
 class ProdutoIn(BaseModel):
@@ -71,6 +84,7 @@ def _normalizar_categoria(categoria_texto: str) -> str:
 
 @app.on_event("startup")
 def startup_event():
+    criar_backup()
     criar_tabelas()
     iniciar_backups_automaticos()
     logger.info("API inicializada")
@@ -178,7 +192,10 @@ def dashboard(_usuario=Depends(_exigir_admin)):
     total_itens = cursor.fetchone()[0] or 0
 
     primeiro_dia_mes = datetime.now().replace(day=1).strftime("%Y-%m-%d")
-    cursor.execute("SELECT COUNT(*) FROM vendas WHERE data_venda >= ?", (primeiro_dia_mes,))
+    cursor.execute(
+        "SELECT COUNT(*) FROM vendas_cabecalho WHERE data_venda >= ? AND status = 'concluida'",
+        (primeiro_dia_mes,),
+    )
     vendas_mes = cursor.fetchone()[0]
 
     cursor.execute("SELECT SUM(quantidade * preco_venda) FROM produtos")
@@ -187,11 +204,11 @@ def dashboard(_usuario=Depends(_exigir_admin)):
     data_30_dias = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
     cursor.execute(
         """
-        SELECT p.nome, SUM(v.quantidade) as total
-        FROM vendas v
-        JOIN produtos p ON v.produto_id = p.id
-        WHERE v.data_venda >= ?
-        GROUP BY p.nome
+        SELECT i.nome_produto, SUM(i.quantidade) as total
+        FROM itens_venda i
+        JOIN vendas_cabecalho h ON h.id = i.venda_id
+        WHERE h.data_venda >= ? AND h.status = 'concluida'
+        GROUP BY i.nome_produto
         ORDER BY total DESC
         """,
         (data_30_dias,),
@@ -438,39 +455,43 @@ def estoque_stats(_usuario=Depends(_exigir_admin)):
 
 @app.post("/vendas")
 def vendas_registrar(payload: VendaIn, _usuario=Depends(_usuario_atual)):
-    if not payload.itens:
-        raise HTTPException(status_code=400, detail="Nenhum item informado.")
-
-    conexao_banco = conectar()
-    cursor = conexao_banco.cursor()
     try:
-        for item in payload.itens:
-            cursor.execute("SELECT nome, quantidade FROM produtos WHERE id = ?", (item.id,))
-            row = cursor.fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail=f"Produto {item.id} não encontrado.")
-            nome, estoque_atual = row
-            if item.quantidade > estoque_atual:
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"Estoque insuficiente para {nome}. Disponível: {estoque_atual}",
-                )
+        resultado = registrar_venda(
+            [
+                {"id": item.id, "quantidade": item.quantidade, "preco_esperado": item.preco_esperado}
+                for item in payload.itens
+            ],
+            operador=_usuario["usuario"],
+            forma_pagamento=payload.forma_pagamento,
+            chave_idempotencia=payload.chave_idempotencia,
+        )
+        return {"ok": True, **resultado}
+    except ProdutoNaoEncontrado as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except EstoqueInsuficiente as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ChaveIdempotenciaEmConflito as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except PrecoAlterado as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except VendaInvalida as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
-        for item in payload.itens:
-            cursor.execute(
-                """
-                INSERT INTO vendas (produto_id, quantidade, data_venda)
-                VALUES (?, ?, ?)
-                """,
-                (item.id, item.quantidade, payload.data_venda),
-            )
-            cursor.execute("UPDATE produtos SET quantidade = quantidade - ? WHERE id = ?", (item.quantidade, item.id))
 
-        conexao_banco.commit()
-        total = sum(item.subtotal for item in payload.itens)
-        return {"ok": True, "total": total}
-    finally:
-        conexao_banco.close()
+@app.get("/vendas")
+def vendas_historico(limite: int = 100, deslocamento: int = 0, _usuario=Depends(_exigir_admin)):
+    return {
+        "vendas": listar_vendas(limite, deslocamento),
+        "total": contar_vendas(),
+    }
+
+
+@app.get("/vendas/{venda_id}")
+def venda_detalhe(venda_id: int, _usuario=Depends(_exigir_admin)):
+    venda = detalhes_venda(venda_id)
+    if not venda:
+        raise HTTPException(status_code=404, detail="Venda não encontrada.")
+    return venda
 
 
 @app.get("/relatorios")
@@ -480,12 +501,13 @@ def relatorios(_usuario=Depends(_exigir_admin)):
 
     cursor.execute(
         """
-        SELECT strftime('%Y-%m', data_venda) as mes,
-               p.nome,
-               SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_produto
-        FROM vendas v
-        JOIN produtos p ON v.produto_id = p.id
-        GROUP BY mes, p.nome
+        SELECT strftime('%Y-%m', h.data_venda) as mes,
+               i.nome_produto,
+               SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_produto
+        FROM itens_venda i
+        JOIN vendas_cabecalho h ON h.id = i.venda_id
+        WHERE h.status = 'concluida'
+        GROUP BY mes, i.nome_produto
         ORDER BY mes DESC, lucro_produto DESC
         """
     )
@@ -493,10 +515,11 @@ def relatorios(_usuario=Depends(_exigir_admin)):
 
     cursor.execute(
         """
-        SELECT strftime('%Y-%m', data_venda) as mes,
-               SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_total
-        FROM vendas v
-        JOIN produtos p ON v.produto_id = p.id
+        SELECT strftime('%Y-%m', h.data_venda) as mes,
+               SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_total
+        FROM itens_venda i
+        JOIN vendas_cabecalho h ON h.id = i.venda_id
+        WHERE h.status = 'concluida'
         GROUP BY mes
         ORDER BY mes DESC
         """
@@ -505,12 +528,13 @@ def relatorios(_usuario=Depends(_exigir_admin)):
 
     cursor.execute(
         """
-        SELECT strftime('%Y', data_venda) as ano,
-               p.categoria,
-               SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_categoria
-        FROM vendas v
-        JOIN produtos p ON v.produto_id = p.id
-        GROUP BY ano, p.categoria
+        SELECT strftime('%Y', h.data_venda) as ano,
+               i.categoria_produto,
+               SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_categoria
+        FROM itens_venda i
+        JOIN vendas_cabecalho h ON h.id = i.venda_id
+        WHERE h.status = 'concluida'
+        GROUP BY ano, i.categoria_produto
         ORDER BY ano DESC, lucro_categoria DESC
         """
     )
@@ -518,10 +542,11 @@ def relatorios(_usuario=Depends(_exigir_admin)):
 
     cursor.execute(
         """
-        SELECT strftime('%Y', data_venda) as ano,
-               SUM((p.preco_venda - p.preco_custo) * v.quantidade) as lucro_total
-        FROM vendas v
-        JOIN produtos p ON v.produto_id = p.id
+        SELECT strftime('%Y', h.data_venda) as ano,
+               SUM((i.preco_unitario - i.custo_unitario) * i.quantidade) as lucro_total
+        FROM itens_venda i
+        JOIN vendas_cabecalho h ON h.id = i.venda_id
+        WHERE h.status = 'concluida'
         GROUP BY ano
         ORDER BY ano DESC
         """

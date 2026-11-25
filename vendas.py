@@ -6,14 +6,16 @@ Permite registrar vendas de produtos e atualiza o estoque automaticamente
 from ui_compat import tk, ttk, configurar_tabelas
 from tkinter import messagebox
 from database import conectar
-from datetime import datetime
+import uuid
 import logging
+from decimal import Decimal, ROUND_HALF_UP
 from api_client import (
     api_habilitada,
     produto_por_codigo,
     produtos_disponiveis,
     registrar_venda as api_registrar_venda,
 )
+from vendas_service import registrar_venda as registrar_venda_local
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +98,7 @@ def tela_vendas(ao_fechar=None):
     # Variáveis para armazenar informações
     produto_selecionado = {"id": None, "nome": "", "preco": 0.0, "estoque": 0, "categoria": "", "codigo_barras": ""}
     itens_venda = []  # Lista de itens da venda
+    chave_venda = [uuid.uuid4().hex]
 
     tk.Label(frame_info, text="Produto:", bg="white", font=("Segoe UI", 13, "bold")).grid(row=0, column=0, sticky=tk.W, pady=5)
     label_produto_selecionado = tk.Label(frame_info, text="Nenhum produto selecionado", bg="white", font=("Segoe UI", 13))
@@ -122,6 +125,19 @@ def tela_vendas(ao_fechar=None):
     label_kg = tk.Label(frame_info, text="(Ex: 0,350 para 350g)", bg="white", font=("Segoe UI", 11, "italic"))
     label_kg.grid(row=3, column=3, sticky=tk.W, padx=5)
     label_kg.grid_remove()
+
+    tk.Label(frame_info, text="Pagamento:", bg="white", font=("Segoe UI", 13, "bold")).grid(
+        row=4, column=0, sticky=tk.W, pady=5
+    )
+    campo_pagamento = ttk.Combobox(
+        frame_info,
+        values=("Dinheiro", "Pix", "Cartão de débito", "Cartão de crédito", "Outro"),
+        state="readonly",
+        font=("Segoe UI", 13),
+        width=24,
+    )
+    campo_pagamento.grid(row=4, column=1, sticky=tk.W, padx=10, pady=5)
+    campo_pagamento.set("Dinheiro")
     # Botões de ajuste para kg
     def ajustar_kg(delta):
         try:
@@ -171,7 +187,11 @@ def tela_vendas(ao_fechar=None):
                 logger.warning("Tentativa de adicionar item com quantidade invalida: %s", quantidade)
                 messagebox.showerror("Erro", "A quantidade deve ser maior que zero!")
                 return
-            subtotal = produto_selecionado["preco"] * quantidade
+            subtotal = float(
+                (Decimal(str(produto_selecionado["preco"])) * Decimal(str(quantidade))).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+            )
             # Adiciona na lista e na tabela
             item = {
                 "id": produto_selecionado["id"],
@@ -463,50 +483,42 @@ def tela_vendas(ao_fechar=None):
 
         try:
             logger.info("Iniciando registro de venda com %s item(ns)", len(itens_venda))
-            data_venda_atual = datetime.now().strftime("%Y-%m-%d")
-            total_geral = sum(i["subtotal"] for i in itens_venda)
+            total_geral = round(sum(i["subtotal"] for i in itens_venda), 2)
+            pagamento = campo_pagamento.get()
             usuario_confirmou = messagebox.askyesno(
                 "Confirmar Venda",
-                f"Itens: {len(itens_venda)}\nTotal: R$ {total_geral:.2f}\n\nConfirmar venda?")
+                f"Itens: {len(itens_venda)}\nPagamento: {pagamento}\nTotal: R$ {total_geral:.2f}\n\nConfirmar venda?")
             if not usuario_confirmou:
                 logger.info("Registro de venda cancelado pelo usuario")
                 return
 
             if api_habilitada():
                 payload_itens = [
-                    {"id": item["id"], "quantidade": item["quantidade"], "subtotal": item["subtotal"]}
+                    {
+                        "id": item["id"],
+                        "quantidade": item["quantidade"],
+                        "preco_esperado": item["preco"],
+                    }
                     for item in itens_venda
                 ]
-                resposta = api_registrar_venda(payload_itens, data_venda_atual)
-                total_geral = resposta.get("total", total_geral)
+                resposta = api_registrar_venda(payload_itens, pagamento, chave_venda[0])
             else:
-                conexao_banco = conectar()
-                cursor_banco = conexao_banco.cursor()
-                for item in itens_venda:
-                    # Validar estoque
-                    cursor_banco.execute("SELECT quantidade FROM produtos WHERE id = ?", (item["id"],))
-                    estoque_atual = cursor_banco.fetchone()
-                    if not estoque_atual or item["quantidade"] > estoque_atual[0]:
-                        logger.warning(
-                            "Estoque insuficiente para produto_id=%s nome='%s': solicitado=%s, disponivel=%s",
-                            item["id"],
-                            item["nome"],
-                            item["quantidade"],
-                            estoque_atual[0] if estoque_atual else 0,
-                        )
-                        messagebox.showerror("Erro", f"Estoque insuficiente para o produto {item['nome']}! Disponível: {estoque_atual[0] if estoque_atual else 0}")
-                        conexao_banco.close()
-                        return
-                for item in itens_venda:
-                    cursor_banco.execute("""
-                        INSERT INTO vendas (produto_id, quantidade, data_venda)
-                        VALUES (?, ?, ?)
-                    """, (item["id"], item["quantidade"], data_venda_atual))
-                    cursor_banco.execute("""
-                        UPDATE produtos SET quantidade = quantidade - ? WHERE id = ?
-                    """, (item["quantidade"], item["id"]))
-                conexao_banco.commit()
-                conexao_banco.close()
+                from login import usuario_atual
+
+                resposta = registrar_venda_local(
+                    [
+                        {
+                            "id": item["id"],
+                            "quantidade": item["quantidade"],
+                            "preco_esperado": item["preco"],
+                        }
+                        for item in itens_venda
+                    ],
+                    operador=usuario_atual(),
+                    forma_pagamento=pagamento,
+                    chave_idempotencia=chave_venda[0],
+                )
+            total_geral = resposta.get("total", total_geral)
 
             logger.info("Venda registrada com sucesso. Itens=%s, total=%.2f", len(itens_venda), total_geral)
             messagebox.showinfo("Sucesso", f"Venda registrada com sucesso!\nTotal: R$ {total_geral:.2f}")
@@ -517,6 +529,7 @@ def tela_vendas(ao_fechar=None):
             produto_selecionado["estoque"] = 0
             produto_selecionado["codigo_barras"] = ""
             itens_venda.clear()
+            chave_venda[0] = uuid.uuid4().hex
             for i in tabela_venda.get_children():
                 tabela_venda.delete(i)
             atualizar_total_venda()
@@ -530,7 +543,14 @@ def tela_vendas(ao_fechar=None):
             carregar_produtos()
         except Exception as erro_exception:
             logger.exception("Erro ao registrar venda: %s", erro_exception)
-            messagebox.showerror("Erro", f"Erro ao registrar venda: {str(erro_exception)}")
+            detalhe_erro = str(erro_exception)
+            resposta_http = getattr(erro_exception, "response", None)
+            if resposta_http is not None:
+                try:
+                    detalhe_erro = resposta_http.json().get("detail", detalhe_erro)
+                except (ValueError, AttributeError):
+                    pass
+            messagebox.showerror("Erro", f"Não foi possível concluir a venda: {detalhe_erro}")
     
     # Vincular eventos aos componentes
     tabela_produtos.bind('<<TreeviewSelect>>', ao_selecionar_produto)
