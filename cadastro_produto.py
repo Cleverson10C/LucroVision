@@ -190,31 +190,86 @@ def tela_cadastro():
         except ValueError:
             logger.warning("Cadastro de produto falhou: valores numericos invalidos")
             messagebox.showerror("Erro", "Valores numéricos inválidos! Verifique os campos de preço e quantidade.")
-    janela_cadastro = tk.Toplevel() 
+    janela_cadastro = tk.Toplevel()
     janela_cadastro.title("Cadastro de Produto")
-    janela_cadastro.geometry("380x600")
-    # janela_cadastro.resizable(False, False)
+    janela_cadastro.geometry("920x780")
+    janela_cadastro.minsize(760, 700)
+    janela_cadastro.configure(bg="#f0f0f0")
+
+    frame_cabecalho = tk.Frame(janela_cadastro, bg="#f0f0f0")
+    frame_cabecalho.pack(fill=tk.X, padx=32, pady=(22, 12))
+    tk.Label(
+        frame_cabecalho,
+        text="CATÁLOGO DE PRODUTOS",
+        font=("Segoe UI", 12, "bold"),
+        bg="#f0f0f0",
+        fg="#2563eb",
+    ).pack(anchor=tk.W)
+    tk.Label(
+        frame_cabecalho,
+        text="Cadastro de produto",
+        font=("Segoe UI", 25, "bold"),
+        bg="#f0f0f0",
+        fg="#1f2937",
+    ).pack(anchor=tk.W, pady=(2, 2))
+    tk.Label(
+        frame_cabecalho,
+        text="Preencha os dados do produto e do estoque inicial.",
+        font=("Segoe UI", 13),
+        bg="#f0f0f0",
+        fg="#64748b",
+    ).pack(anchor=tk.W)
+
+    frame_formulario = tk.Frame(janela_cadastro, bg="#FFFFFF", corner_radius=18)
+    frame_formulario.pack(fill=tk.BOTH, expand=True, padx=32, pady=8)
+    frame_formulario.grid_columnconfigure(0, weight=1, uniform="campos")
+    frame_formulario.grid_columnconfigure(1, weight=1, uniform="campos")
     
     # Definir campos do formulário
     campos_formulario = [
-        ("Nome", "campo_nome"),
-        ("Categoria", "campo_categoria"),
-        ("Código de Barras", "campo_codigo_barras"),
-        ("Preço de Custo", "campo_preco_custo"),
-        ("Preço de Venda", "campo_preco_venda"),
-        ("Quantidade", "campo_quantidade"),
-        ("Estoque Mínimo", "campo_estoque_minimo"),
-        ("Validade (MM/YYYY)", "campo_validade")
+        ("Nome do produto", "campo_nome", 0, 0, 2),
+        ("Categoria", "campo_categoria", 2, 0, 1),
+        ("Código de barras", "campo_codigo_barras", 2, 1, 1),
+        ("Preço de custo (R$)", "campo_preco_custo", 4, 0, 1),
+        ("Preço de venda (R$)", "campo_preco_venda", 4, 1, 1),
+        ("Quantidade inicial", "campo_quantidade", 6, 0, 1),
+        ("Estoque mínimo", "campo_estoque_minimo", 6, 1, 1),
+        ("Validade (MM/AAAA)", "campo_validade", 8, 0, 1),
     ]
 
     # Criar campos de entrada
     campos_entrada = {}
     labels_campos = {}
-    for rotulo_campo, nome_variavel in campos_formulario:
-        labels_campos[nome_variavel] = tk.Label(janela_cadastro, text=rotulo_campo)
-        labels_campos[nome_variavel].pack(pady=5)
-        campos_entrada[nome_variavel] = tk.Entry(janela_cadastro)
-        campos_entrada[nome_variavel].pack(padx=15, pady=2)
+    for rotulo_campo, nome_variavel, linha, coluna, coluna_span in campos_formulario:
+        labels_campos[nome_variavel] = tk.Label(
+            frame_formulario,
+            text=rotulo_campo,
+            font=("Segoe UI", 13, "bold"),
+            bg="#FFFFFF",
+            fg="#334155",
+        )
+        labels_campos[nome_variavel].grid(
+            row=linha,
+            column=coluna,
+            columnspan=coluna_span,
+            sticky=tk.W,
+            padx=(24, 14),
+            pady=(14, 4),
+        )
+        campos_entrada[nome_variavel] = tk.Entry(
+            frame_formulario,
+            width=360,
+            height=42,
+            font=("Segoe UI", 14),
+        )
+        campos_entrada[nome_variavel].grid(
+            row=linha + 1,
+            column=coluna,
+            columnspan=coluna_span,
+            sticky="ew",
+            padx=(24, 14),
+            pady=(0, 4),
+        )
 
     
     # Atribuir campos a variáveis específicas
@@ -228,21 +283,53 @@ def tela_cadastro():
     campo_validade = campos_entrada["campo_validade"]
 
     # Label de exemplo para categorias em kg
-    label_kg_exemplo = tk.Label(janela_cadastro, text="Exemplo: 2.5 (kg)", fg="gray")
+    label_kg_exemplo = tk.Label(
+        frame_formulario,
+        text="Informe o peso em quilogramas (ex.: 0,350).",
+        font=("Segoe UI", 12, "italic"),
+        bg="#FFFFFF",
+        fg="#64748b",
+    )
+    label_kg_exemplo.grid(row=9, column=1, sticky=tk.W, padx=(14, 24), pady=(0, 4))
+    label_kg_exemplo.grid_remove()
 
     def ao_mudar_categoria(event): 
         categoria = campo_categoria.get().strip().lower()
         categorias_kg = ["carnes", "frios", "padaria", "hortifruti"]
         if categoria in categorias_kg:
-            label_kg_exemplo.pack(after=campo_quantidade)
-            labels_campos["campo_quantidade"].config(text="Peso (kg)")
+            label_kg_exemplo.grid()
+            labels_campos["campo_quantidade"].configure(text="Peso inicial (kg)")
         else:
-            label_kg_exemplo.pack_forget()
-            labels_campos["campo_quantidade"].config(text="Quantidade")
+            label_kg_exemplo.grid_remove()
+            labels_campos["campo_quantidade"].configure(text="Quantidade inicial")
 
     campo_categoria.bind("<FocusOut>", ao_mudar_categoria)
     campo_categoria.bind("<KeyRelease>", ao_mudar_categoria)
 
-    # Botão de salvar
-    tk.Button(janela_cadastro, text="Salvar Produto", bg="#27ae60", fg="white", command=salvar_produto).pack(pady=10)
+    frame_acoes = tk.Frame(janela_cadastro, bg="#f0f0f0")
+    frame_acoes.pack(fill=tk.X, padx=32, pady=(10, 22))
+    tk.Button(
+        frame_acoes,
+        text="Cancelar",
+        command=janela_cadastro.destroy,
+        bg="#e2e8f0",
+        fg="#334155",
+        font=("Segoe UI", 15, "bold"),
+        width=180,
+        height=52,
+        corner_radius=12,
+        hover_color="#cbd5e1",
+    ).pack(side=tk.RIGHT, padx=(10, 0))
+    tk.Button(
+        frame_acoes,
+        text="Salvar produto",
+        command=salvar_produto,
+        bg="#15803d",
+        fg="white",
+        font=("Segoe UI", 15, "bold"),
+        width=200,
+        height=52,
+        corner_radius=12,
+        hover_color="#166534",
+    ).pack(side=tk.RIGHT)
     return janela_cadastro
