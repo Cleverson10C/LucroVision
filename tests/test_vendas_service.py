@@ -1,5 +1,6 @@
 import sqlite3
 from datetime import datetime
+from typing import Any, cast
 
 import pytest
 
@@ -54,6 +55,8 @@ def test_venda_grava_operador_pagamento_precos_e_atualiza_estoque(tmp_path, monk
     assert resultado["total"] == 7.5
     assert resultado["repetida"] is False
     detalhe = detalhes_venda(resultado["id"])
+    assert detalhe is not None
+    detalhe = cast(dict[str, Any], detalhe)
     assert detalhe["operador"] == "caixa01"
     assert detalhe["forma_pagamento"] == "Pix"
     assert [item["preco_unitario"] for item in detalhe["itens"]] == [2.5, 2.5]
@@ -67,6 +70,8 @@ def test_venda_grava_operador_pagamento_precos_e_atualiza_estoque(tmp_path, monk
     conexao.close()
 
     detalhe_apos_alterar_produto = detalhes_venda(resultado["id"])
+    assert detalhe_apos_alterar_produto is not None
+    detalhe_apos_alterar_produto = cast(dict[str, Any], detalhe_apos_alterar_produto)
     assert detalhe_apos_alterar_produto["itens"][0]["preco_unitario"] == 2.5
     assert detalhe_apos_alterar_produto["itens"][0]["custo_unitario"] == 1.25
 
@@ -190,6 +195,8 @@ def test_migracao_importa_historico_legado_uma_unica_vez(tmp_path, monkeypatch):
     assert vendas[0]["operador"] == "Histórico legado"
     assert vendas[0]["total"] == 5
     detalhe = detalhes_venda(vendas[0]["id"])
+    assert detalhe is not None
+    detalhe = cast(dict[str, Any], detalhe)
     assert detalhe["data_venda"] == "2024-05-12"
     assert detalhe["itens"][0]["produto"] == "Café"
     assert detalhe["itens"][0]["preco_unitario"] == 2.5
@@ -266,6 +273,7 @@ def test_api_registra_operador_autenticado_e_usa_mesmo_servico(tmp_path, monkeyp
 
     assert resposta["total"] == 5
     venda = detalhes_venda(resposta["id"])
+    assert venda is not None
     assert venda["operador"] == "caixa-api"
     assert venda["forma_pagamento"] == "Cartão de débito"
     historico = api_server.vendas_historico(limite=10, deslocamento=0, _usuario={"perfil": "admin"})
