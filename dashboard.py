@@ -15,6 +15,18 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+CATEGORIAS_POR_PESO = {"carnes", "frios", "padaria", "hortifruti", "frutas", "verduras", "legumes"}
+
+
+def formatar_quantidade_dashboard(quantidade, categoria):
+    """Mostra quantidades em kg para categorias vendidas por peso."""
+    valor = float(quantidade or 0)
+    categoria_normalizada = (categoria or "").strip().casefold()
+    if categoria_normalizada in CATEGORIAS_POR_PESO:
+        valor_formatado = f"{valor:.3f}".rstrip("0").rstrip(".").replace(".", ",")
+        return f"{valor_formatado} kg"
+    return f"{valor:g}"
+
 def obter_caminho_recurso(arquivo):
     """Obtém o caminho correto do arquivo se está rodando como exe ou script"""
     caminhos_base = []
@@ -42,12 +54,12 @@ def obter_caminho_recurso(arquivo):
     logger.warning("Recurso '%s' nao encontrado. Usando fallback %s", arquivo, fallback)
     return fallback
 
-def gerenciar_usuarios():
+def gerenciar_usuarios(master=None):
     """Cadastro administrativo de usuários. A API repete a checagem de permissão."""
     from tkinter import messagebox
     from security import gerar_hash_senha
 
-    janela_usuario = tk.Toplevel()
+    janela_usuario = tk.Toplevel(master) if master is not None else tk.Toplevel()
     janela_usuario.title("Cadastrar usuário")
     janela_usuario.geometry("360x345")
     tk.Label(janela_usuario, text="Novo usuário", font=("Segoe UI", 20, "bold")).pack(pady=12)
@@ -87,9 +99,9 @@ def gerenciar_usuarios():
     return janela_usuario
 
 
-def abrir_dashboard():
+def abrir_dashboard(master=None):
     logger.info("Abrindo dashboard")
-    janela = tk.Tk()
+    janela = tk.Tk() if master is None else tk.Toplevel(master)
     configurar_tabelas()
     janela.title("Painel de Gestão de Produtos")
     janela.geometry("1280x820")
@@ -99,9 +111,30 @@ def abrir_dashboard():
         janela.after(100, lambda: janela.attributes("-zoomed", True))
     janela.configure(bg="#f0f0f0")
 
+    def fechar_dashboard():
+        janela.destroy()
+        if master is not None:
+            try:
+                if master.winfo_exists():
+                    master.deiconify()
+                    master.lift()
+            except tk.TclError:
+                logger.debug("Janela de login já foi encerrada ao fechar dashboard")
+
+    def sair_do_sistema():
+        janela.destroy()
+        if master is not None:
+            try:
+                if master.winfo_exists():
+                    master.destroy()
+            except tk.TclError:
+                logger.debug("Janela de login já foi encerrada ao sair do sistema")
+
+    janela.protocol("WM_DELETE_WINDOW", fechar_dashboard)
+
     estilo_tabelas = ttk.Style()
-    estilo_tabelas.configure("Treeview", rowheight=38, font=("Segoe UI", 12))
-    estilo_tabelas.configure("Treeview.Heading", font=("Segoe UI", 13, "bold"))
+    estilo_tabelas.configure("Treeview", rowheight=44, font=("Segoe UI", 16))
+    estilo_tabelas.configure("Treeview.Heading", font=("Segoe UI", 15, "bold"))
 
     # Carregar e redimensionar o logo (com fallback para evitar tela em branco no EXE)
     logo_tk = None
@@ -129,9 +162,12 @@ def abrir_dashboard():
                 total_itens = dados["total_itens"]
                 vendas_mes = dados["vendas_mes"]
                 valor_estoque = dados["valor_estoque"]
-                mais_vendidos = [(item["produto"], item["quantidade"]) for item in dados["mais_vendidos"]]
+                mais_vendidos = [
+                    (item["produto"], item["quantidade"], item.get("categoria", ""))
+                    for item in dados["mais_vendidos"]
+                ]
                 proximos_vencimento = [
-                    (item["produto"], item["validade"], item["quantidade"])
+                    (item["produto"], item["validade"], item["quantidade"], item.get("categoria", ""))
                     for item in dados["proximos_vencimento"]
                 ]
             else:
@@ -165,21 +201,24 @@ def abrir_dashboard():
                 # Produtos mais vendidos (últimos 30 dias)
                 data_30_dias = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
                 cursor.execute("""
-                    SELECT i.nome_produto, SUM(i.quantidade) as total
+                    SELECT i.nome_produto,
+                           COALESCE(NULLIF(i.categoria_produto, ''), p.categoria, '') AS categoria,
+                           SUM(i.quantidade) as total
                     FROM itens_venda i
                     JOIN vendas_cabecalho h ON h.id = i.venda_id
+                    LEFT JOIN produtos p ON p.id = i.produto_id
                     WHERE h.data_venda >= ? AND h.status = 'concluida'
-                    GROUP BY i.nome_produto
+                    GROUP BY i.nome_produto, categoria
                     ORDER BY total DESC
                 """, (data_30_dias,))
-                mais_vendidos = cursor.fetchall()
+                mais_vendidos = [(nome, quantidade, categoria) for nome, categoria, quantidade in cursor.fetchall()]
 
                 # Produtos próximos ao vencimento (mês atual + 1 mês)
                 hoje = datetime.now()
                 proximo_mes = (hoje.replace(day=1) + timedelta(days=32)).replace(day=1)
                 ano_mes_limite = proximo_mes.strftime("%Y-%m")
                 cursor.execute("""
-                    SELECT nome, validade, quantidade
+                    SELECT nome, validade, quantidade, categoria
                     FROM produtos
                     WHERE validade <= ?
                     ORDER BY validade ASC
@@ -197,14 +236,15 @@ def abrir_dashboard():
             for item in tree_vendidos.get_children():
                 tree_vendidos.delete(item)
 
-            for produto, quantidade in mais_vendidos:
-                tree_vendidos.insert("", tk.END, values=(produto, quantidade))
+            for produto, quantidade, categoria in mais_vendidos:
+                quantidade_formatada = formatar_quantidade_dashboard(quantidade, categoria)
+                tree_vendidos.insert("", tk.END, values=(produto, quantidade_formatada))
 
             # Limpar lista de vencimentos
             for item in tree_vencimento.get_children():
                 tree_vencimento.delete(item)
 
-            for produto, validade, qtd in proximos_vencimento:
+            for produto, validade, qtd, categoria in proximos_vencimento:
                 # Formatar validade para MM/YYYY
                 validade_formatada = ""
                 if validade:
@@ -213,7 +253,8 @@ def abrir_dashboard():
                         validade_formatada = f"{partes[1]}/{partes[0]}"
                     except Exception:
                         validade_formatada = validade
-                tree_vencimento.insert("", tk.END, values=(produto, validade_formatada, qtd))
+                quantidade_formatada = formatar_quantidade_dashboard(qtd, categoria)
+                tree_vencimento.insert("", tk.END, values=(produto, validade_formatada, quantidade_formatada))
             logger.info(
                 "Dashboard atualizado: total_produtos=%s, estoque_baixo=%s, total_itens=%s, vendas_mes=%s",
                 total_produtos,
@@ -229,23 +270,23 @@ def abrir_dashboard():
                 conn.close()
 
     # ===== CABEÇALHO =====
-    frame_header = tk.Frame(janela, bg="#FFFFFF", height=156)
+    frame_header = tk.Frame(janela, bg="#161414", height=156)
     frame_header.pack_propagate(False)
     frame_header.pack(fill=tk.X)
-    frame_logo = tk.Frame(frame_header, bg="#FFFFFF")
+    frame_logo = tk.Frame(frame_header, bg="#161414")
     frame_logo.pack(side=tk.LEFT, padx=16, pady=4)
     if logo_tk is not None:
-        label_logo = tk.Label(frame_logo, text="", image=logo_tk, bg="#FFFFFF")
+        label_logo = tk.Label(frame_logo, text="", image=logo_tk, bg="#161414")
         label_logo.pack(padx=4, pady=4)
     else:
-        tk.Label(frame_logo, text="LV", font=("Segoe UI", 28, "bold"), bg="#FFFFFF", fg="#2c3e50").pack(padx=4, pady=4)
+        tk.Label(frame_logo, text="LV", font=("Segoe UI", 28, "bold"), bg="#161414", fg="#FFFFFF").pack(padx=4, pady=4)
 
     tk.Label(
         frame_header,
-        text="Painel Administrativo",
-        font=("Segoe UI", 26, "bold"),
-        bg="#FFFFFF",
-        fg="#1f2937",
+        text="Dashboard Administrativo",
+        font=("Segoe UI", 32, "bold"),
+        bg="#161414",
+        fg="#FFFFFF",
     ).pack(side=tk.LEFT, padx=(12, 0), pady=4)
 
     # ===== FRAME PRINCIPAL =====
@@ -288,10 +329,10 @@ def abrir_dashboard():
     frame_vendidos.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
 
     tree_vendidos = ttk.Treeview(frame_vendidos, columns=("Produto", "Quantidade"), show="headings", height=6)
-    tree_vendidos.heading("Produto", text="Produto")
-    tree_vendidos.heading("Quantidade", text="Qtd Vendida")
-    tree_vendidos.column("Produto", width=240, stretch=True)
-    tree_vendidos.column("Quantidade", width=110, anchor=tk.CENTER, stretch=False)
+    tree_vendidos.heading("Produto", text="Produto", anchor=tk.W)
+    tree_vendidos.heading("Quantidade", text="Qtd. Vendida", anchor=tk.CENTER)
+    tree_vendidos.column("Produto", width=240, minwidth=150, anchor=tk.W, stretch=True)
+    tree_vendidos.column("Quantidade", width=150, minwidth=135, anchor=tk.CENTER, stretch=False)
     tree_vendidos.pack(fill=tk.BOTH, expand=True)
 
     # Coluna direita - Próximos ao vencimento
@@ -300,12 +341,12 @@ def abrir_dashboard():
     frame_vencimento.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
     tree_vencimento = ttk.Treeview(frame_vencimento, columns=("Produto", "Validade", "Estoque"), show="headings", height=6)
-    tree_vencimento.heading("Produto", text="Produto")
+    tree_vencimento.heading("Produto", text="Produto", anchor=tk.W)
     tree_vencimento.heading("Validade", text="Validade")
     tree_vencimento.heading("Estoque", text="Estoque")
-    tree_vencimento.column("Produto", width=220, stretch=True)
-    tree_vencimento.column("Validade", width=110, anchor=tk.CENTER, stretch=False)
-    tree_vencimento.column("Estoque", width=90, anchor=tk.CENTER, stretch=False)
+    tree_vencimento.column("Produto", width=220, minwidth=140, anchor=tk.W, stretch=True)
+    tree_vencimento.column("Validade", width=125, minwidth=110, anchor=tk.CENTER, stretch=False)
+    tree_vencimento.column("Estoque", width=130, minwidth=110, anchor=tk.CENTER, stretch=False)
     tree_vencimento.pack(fill=tk.BOTH, expand=True)
 
     # ===== BOTÕES DE AÇÃO =====
@@ -339,14 +380,16 @@ def abrir_dashboard():
         frame_botoes.grid_columnconfigure(coluna, weight=1, uniform="acoes")
     criar_botao(frame_botoes, "Registrar vendas", vendas.tela_vendas, "#d97706", "#b45309", 0, 0, True)
     criar_botao(frame_botoes, "Cadastrar produtos", cadastro_produto.tela_cadastro, "#15803d", "#166534", 1, 0, True)
-    criar_botao(frame_botoes, "Ver estoque", estoque.tela_estoque, "#2563eb", "#1d4ed8", 2, 0, True)
+    criar_botao(frame_botoes, "Estoque", estoque.tela_estoque, "#2563eb", "#1d4ed8", 2, 0, True)
     criar_botao(frame_botoes, "Relatórios", relatorios.tela_relatorios, "#7c3aed", "#6d28d9", 3, 0, True)
-    criar_botao(frame_botoes, "Usuários", gerenciar_usuarios, "#475569", "#334155", 0, 1, True)
+    criar_botao(frame_botoes, "Usuários", lambda: gerenciar_usuarios(janela), "#475569", "#334155", 0, 1, True)
     criar_botao(frame_botoes, "Atualizar dados", atualizar_dashboard, "#b45309", "#92400e", 1, 1)
-    criar_botao(frame_botoes, "Sair do sistema", janela.destroy, "#b91c1c", "#991b1b", 2, 1)
-    criar_botao(frame_botoes, "Histórico de vendas", historico_vendas.tela_historico, "#0f766e", "#115e59", 3, 1, True)
+    criar_botao(frame_botoes, "Histórico de vendas", historico_vendas.tela_historico, "#0f766e", "#115e59", 2, 1, True)
+    criar_botao(frame_botoes, "Sair do sistema", sair_do_sistema, "#b91c1c", "#991b1b", 3, 1)
 
     # Atualizar dashboard ao abrir
     atualizar_dashboard()
 
-    janela.mainloop()
+    if master is None:
+        janela.mainloop()
+    return janela

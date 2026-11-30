@@ -4,6 +4,7 @@ import hashlib
 import json
 from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any
 
 from database import conectar
 
@@ -226,7 +227,9 @@ def detalhes_venda(venda_id):
         linha = cursor.fetchone()
         if not linha:
             return None
-        venda = dict(zip(("id", "data_venda", "operador", "forma_pagamento", "total", "status"), linha))
+        venda: dict[str, Any] = dict(
+            zip(("id", "data_venda", "operador", "forma_pagamento", "total", "status"), linha)
+        )
         cursor.execute(
             """
             SELECT produto_id, nome_produto, categoria_produto, quantidade, preco_unitario, custo_unitario, subtotal

@@ -15,7 +15,7 @@ Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A i
 - Registro transacional da venda, com validação de estoque, pagamento, operador e preços/custos preservados no momento da operação.
 - Rejeição de preço desatualizado e chave de idempotência para evitar divergência de valores ou duplicidade em uma requisição repetida.
 - Histórico administrativo paginado com consulta dos itens, valores, forma de pagamento e operador de cada venda.
-- Quantidades fracionadas para Carnes, Frios, Padaria e Hortifruti.
+- Quantidades fracionadas em quilogramas para Carnes, Frios, Padaria, Hortifruti, Frutas, Verduras e Legumes.
 - API central para compartilhar dados entre computadores na rede local.
 - Cópia de segurança consistente do banco, automática a cada 24 horas.
 

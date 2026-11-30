@@ -67,9 +67,17 @@ def tela_estoque():
         if categoria_filtro.get() not in lista_categorias:
             categoria_filtro.set("Todas")
 
-    ttk.Style().configure("TCombobox", font=("Segoe UI", 14), padding=6)
-    tk.Label(frame_superior, text="Categoria:", font=("Segoe UI", 15)).pack(side=tk.LEFT, padx=5)
-    combo_categoria = ttk.Combobox(frame_superior, state="readonly", textvariable=categoria_filtro, width=12)
+    estilo = ttk.Style(janela_estoque)
+    estilo.configure("Categoria.TCombobox", font=("Segoe UI", 18), padding=8)
+    janela_estoque.option_add("*TCombobox*Listbox.font", ("Segoe UI", 18))
+    tk.Label(frame_superior, text="Categoria:", font=("Segoe UI", 18)).pack(side=tk.LEFT, padx=5)
+    combo_categoria = ttk.Combobox(
+        frame_superior,
+        state="readonly",
+        textvariable=categoria_filtro,
+        width=12,
+        style="Categoria.TCombobox",
+    )
     combo_categoria.pack(side=tk.LEFT, padx=5)
     atualizar_categorias()
 
@@ -87,6 +95,7 @@ def tela_estoque():
             itens_api = estoque_lista(tipo_visualizacao, categoria)
             lista_produtos = [
                 (
+                    item["id"],
                     item["nome"],
                     item["categoria"],
                     item["quantidade"],
@@ -102,10 +111,10 @@ def tela_estoque():
             cursor_banco = conexao_banco.cursor()
             where_sql, parametros = montar_filtros_estoque_sql(tipo_visualizacao, categoria)
             consulta = f"""
-                SELECT nome, categoria, quantidade, estoque_minimo, preco_venda, validade
+                SELECT id, nome, categoria, quantidade, estoque_minimo, preco_venda, validade
                 FROM produtos
                 {where_sql}
-                ORDER BY nome ASC
+                ORDER BY id ASC
             """
             cursor_banco.execute(consulta, parametros)
             lista_produtos = cursor_banco.fetchall()
@@ -120,15 +129,15 @@ def tela_estoque():
         # Preencher tabela com os produtos
         if lista_produtos:
             for produto_info in lista_produtos:
-                nome_produto, categoria_produto, quantidade_atual, quantidade_minima, preco_produto, data_validade = produto_info
+                id_produto, nome_produto, categoria_produto, quantidade_atual, quantidade_minima, preco_produto, data_validade = produto_info
 
                 # Definir cor de destaque para estoque baixo
                 cor_destaque = "estoque_baixo" if quantidade_atual <= quantidade_minima else "estoque_normal"
 
                 # Formatar quantidade com unidade para carnes, frios, padaria e hortifruti
-                if categoria_produto and categoria_produto.lower() in ["carnes", "frios", "padaria","hortifruti"]:
-                    quantidade_exibicao = f"{quantidade_atual:.3f} kg"
-                    quantidade_minima_exibicao = f"{quantidade_minima:.3f} kg"
+                if categoria_produto and categoria_produto.lower() in ["carnes", "frios", "padaria", "hortifruti", 'frutas', 'verduras', 'legumes']:
+                    quantidade_exibicao = f"{quantidade_atual:.0f} kg"
+                    quantidade_minima_exibicao = f"{quantidade_minima:.0f} kg"
                 else:
                     quantidade_exibicao = str(quantidade_atual)
                     quantidade_minima_exibicao = str(quantidade_minima)
@@ -146,16 +155,16 @@ def tela_estoque():
 
                 # Inserir produto na tabela
                 tabela_produtos.insert("", tk.END,
-                    values=(nome_produto, categoria_produto, quantidade_exibicao, quantidade_minima_exibicao,
+                    values=(id_produto, nome_produto, categoria_produto, quantidade_exibicao, quantidade_minima_exibicao,
                             f"R$ {preco_produto:.2f}", data_formatada),
                     tags=(cor_destaque,))
         else:
-            tabela_produtos.insert("", tk.END, values=("Nenhum produto encontrado", "", "", "", "", ""))
+            tabela_produtos.insert( "", tk.END, values=("", "Nenhum produto encontrado", "", "", "", "", ""),)
 
     # Botões de filtro (radio buttons)
-    tk.Radiobutton(frame_superior, text="Todos os Produtos", variable=tipo_filtro, value="todos", font=("Segoe UI", 14),
+    tk.Radiobutton(frame_superior, text="Todos os Produtos", variable=tipo_filtro, value="todos", font=("Segoe UI", 16),
                    command=carregar_lista_produtos).pack(side=tk.LEFT, padx=5)
-    tk.Radiobutton(frame_superior, text="Apenas Estoque Baixo", variable=tipo_filtro, value="baixo", font=("Segoe UI", 14),
+    tk.Radiobutton(frame_superior, text="Apenas Estoque Baixo", variable=tipo_filtro, value="baixo", font=("Segoe UI", 16),
                    command=carregar_lista_produtos).pack(side=tk.LEFT, padx=5)
     combo_categoria.bind("<<ComboboxSelected>>", lambda e: carregar_lista_produtos())
 
@@ -168,12 +177,13 @@ def tela_estoque():
     barra_rolagem.pack(side=tk.RIGHT, fill=tk.Y)
 
     # Definir colunas da tabela
-    colunas_tabela = ("Nome", "Categoria", "Quantidade", "Estoque Mín.", "Preço", "Validade")
+    colunas_tabela = ("Id", "Nome", "Categoria", "Quantidade", "Estoque Mín.", "Preço", "Validade")
     tabela_produtos = ttk.Treeview(frame_tabela, columns=colunas_tabela, show="headings", 
                                    yscrollcommand=barra_rolagem.set)
     barra_rolagem.config(command=tabela_produtos.yview)
 
     # Configurar cabeçalhos das colunas
+    tabela_produtos.heading("Id", text="ID")
     tabela_produtos.heading("Nome", text="Nome do Produto")
     tabela_produtos.heading("Categoria", text="Categoria")
     tabela_produtos.heading("Quantidade", text="Qtd.")
@@ -182,12 +192,13 @@ def tela_estoque():
     tabela_produtos.heading("Validade", text="Validade")
 
     # Configurar largura das colunas
-    tabela_produtos.column("Nome", width=260, stretch=True)
-    tabela_produtos.column("Categoria", width=140, stretch=False)
-    tabela_produtos.column("Quantidade", width=100, anchor=tk.CENTER, stretch=False)
-    tabela_produtos.column("Estoque Mín.", width=100, anchor=tk.CENTER, stretch=False)
-    tabela_produtos.column("Preço", width=110, anchor=tk.CENTER, stretch=False)
-    tabela_produtos.column("Validade", width=110, anchor=tk.CENTER, stretch=False)
+    tabela_produtos.column("Id", width=60, minwidth=60, anchor=tk.CENTER, stretch=False)
+    tabela_produtos.column("Nome", width=320, minwidth=220, anchor=tk.CENTER, stretch=True)
+    tabela_produtos.column("Categoria", width=140,  anchor=tk.CENTER, stretch=False)
+    tabela_produtos.column("Quantidade", width=100, minwidth=150, anchor=tk.CENTER, stretch=False)
+    tabela_produtos.column("Estoque Mín.", width=100, minwidth=150, anchor=tk.CENTER, stretch=False)
+    tabela_produtos.column("Preço", width=110, minwidth=150, anchor=tk.CENTER, stretch=False)
+    tabela_produtos.column("Validade", width=110, minwidth=150, anchor=tk.CENTER, stretch=False)
 
     # Configurar cores para destacar produtos
     tabela_produtos.tag_configure("estoque_baixo", background="#ffcccc")  # Vermelho claro para estoque baixo
@@ -199,7 +210,7 @@ def tela_estoque():
     frame_informacoes = tk.Frame(janela_estoque)
     frame_informacoes.pack(pady=10, padx=10, fill=tk.X)
 
-    rotulo_estatisticas = tk.Label(frame_informacoes, text="", font=("Segoe UI", 14))
+    rotulo_estatisticas = tk.Label(frame_informacoes, text="", font=("Segoe UI", 16))
     rotulo_estatisticas.pack()
 
     def atualizar_estatisticas():

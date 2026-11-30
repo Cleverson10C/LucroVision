@@ -65,7 +65,7 @@ def tela_cadastro():
             preco_custo_produto = converter_valor_monetario(campo_preco_custo.get())
             preco_venda_produto = converter_valor_monetario(campo_preco_venda.get())
             categoria_digitada = campo_categoria.get().strip().lower()
-            usa_peso = categoria_digitada in {"carnes", "frios", "padaria", "hortifruti"}
+            usa_peso = categoria_digitada in {"carnes", "frios", "padaria", "hortifruti", "frutas", "verduras", "legumes"}
             converter_quantidade = (lambda texto: float(texto.replace(",", "."))) if usa_peso else int
             quantidade_produto = converter_quantidade(campo_quantidade.get().strip())
             estoque_minimo_produto = converter_quantidade(campo_estoque_minimo.get().strip())
@@ -192,7 +192,7 @@ def tela_cadastro():
             messagebox.showerror("Erro", "Valores numéricos inválidos! Verifique os campos de preço e quantidade.")
     janela_cadastro = tk.Toplevel()
     janela_cadastro.title("Cadastro de Produto")
-    janela_cadastro.geometry("920x780")
+    janela_cadastro.geometry("920x700")
     janela_cadastro.minsize(760, 700)
     janela_cadastro.configure(bg="#f0f0f0")
 

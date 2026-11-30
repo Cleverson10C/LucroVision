@@ -210,23 +210,29 @@ def dashboard(_usuario=Depends(_exigir_admin)):
     data_30_dias = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
     cursor.execute(
         """
-        SELECT i.nome_produto, SUM(i.quantidade) as total
+        SELECT i.nome_produto,
+               COALESCE(NULLIF(i.categoria_produto, ''), p.categoria, '') AS categoria,
+               SUM(i.quantidade) as total
         FROM itens_venda i
         JOIN vendas_cabecalho h ON h.id = i.venda_id
+        LEFT JOIN produtos p ON p.id = i.produto_id
         WHERE h.data_venda >= ? AND h.status = 'concluida'
-        GROUP BY i.nome_produto
+        GROUP BY i.nome_produto, categoria
         ORDER BY total DESC
         """,
         (data_30_dias,),
     )
-    mais_vendidos = [{"produto": nome, "quantidade": quantidade} for nome, quantidade in cursor.fetchall()]
+    mais_vendidos = [
+        {"produto": nome, "categoria": categoria, "quantidade": quantidade}
+        for nome, categoria, quantidade in cursor.fetchall()
+    ]
 
     hoje = datetime.now()
     proximo_mes = (hoje.replace(day=1) + timedelta(days=32)).replace(day=1)
     ano_mes_limite = proximo_mes.strftime("%Y-%m")
     cursor.execute(
         """
-        SELECT nome, validade, quantidade
+        SELECT nome, validade, quantidade, categoria
         FROM produtos
         WHERE validade <= ?
         ORDER BY validade ASC
@@ -234,7 +240,10 @@ def dashboard(_usuario=Depends(_exigir_admin)):
         """,
         (ano_mes_limite,),
     )
-    vencimento = [{"produto": n, "validade": v, "quantidade": q} for n, v, q in cursor.fetchall()]
+    vencimento = [
+        {"produto": nome, "validade": validade, "quantidade": quantidade, "categoria": categoria}
+        for nome, validade, quantidade, categoria in cursor.fetchall()
+    ]
     conexao_banco.close()
 
     return {
@@ -410,16 +419,15 @@ def estoque_lista(tipo: str = "todos", categoria: str = "Todas", _usuario=Depend
     filtros_sql = []
     if tipo == "baixo":
         filtros_sql.append("quantidade <= estoque_minimo")
-    else:
-        filtros_sql.append("quantidade > estoque_minimo")
     if categoria != "Todas":
         filtros_sql.append("categoria = ?")
         parametros.append(categoria)
 
+    clausula_where = f"WHERE {' AND '.join(filtros_sql)}" if filtros_sql else ""
     consulta = f"""
-        SELECT nome, categoria, quantidade, estoque_minimo, preco_venda, validade
+        SELECT id, nome, categoria, quantidade, estoque_minimo, preco_venda, validade
         FROM produtos
-        WHERE {' AND '.join(filtros_sql)}
+        {clausula_where}
         ORDER BY nome ASC
     """
     conexao_banco = conectar()
@@ -429,12 +437,13 @@ def estoque_lista(tipo: str = "todos", categoria: str = "Todas", _usuario=Depend
     conexao_banco.close()
     itens = [
         {
-            "nome": r[0],
-            "categoria": r[1],
-            "quantidade": r[2],
-            "estoque_minimo": r[3],
-            "preco_venda": r[4],
-            "validade": r[5],
+            "id": r[0],
+            "nome": r[1],
+            "categoria": r[2],
+            "quantidade": r[3],
+            "estoque_minimo": r[4],
+            "preco_venda": r[5],
+            "validade": r[6],
         }
         for r in rows
     ]

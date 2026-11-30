@@ -2,6 +2,7 @@
 
 import logging
 from tkinter import messagebox
+from typing import Any, cast
 
 from ui_compat import tk, ttk, configurar_tabelas
 from api_client import api_habilitada, detalhes_venda as api_detalhes_venda, historico_vendas as api_historico_vendas
@@ -50,13 +51,13 @@ def tela_historico():
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
     for coluna in colunas:
-        tabela.heading(coluna, text=coluna)
-    tabela.column("Data", width=180, anchor=tk.CENTER, stretch=False)
-    tabela.column("Operador", width=200, anchor=tk.W)
-    tabela.column("Pagamento", width=190, anchor=tk.CENTER, stretch=False)
-    tabela.column("Itens", width=90, anchor=tk.CENTER, stretch=False)
-    tabela.column("Total", width=140, anchor=tk.E, stretch=False)
-    tabela.column("Status", width=120, anchor=tk.CENTER, stretch=False)
+        tabela.heading(coluna, text=coluna, anchor=tk.CENTER)
+    tabela.column("Data", width=180, anchor=tk.CENTER, stretch=True)
+    tabela.column("Operador", width=200, anchor=tk.CENTER, stretch=True)
+    tabela.column("Pagamento", width=190, anchor=tk.CENTER, stretch=True)
+    tabela.column("Itens", width=90, anchor=tk.CENTER, stretch=True)
+    tabela.column("Total", width=140, anchor=tk.CENTER, stretch=True)
+    tabela.column("Status", width=120, anchor=tk.CENTER, stretch=True)
 
     pagina = [0]
     por_pagina = 100
@@ -108,7 +109,12 @@ def tela_historico():
             messagebox.showinfo("Detalhes da venda", "Selecione uma venda para ver os itens.", parent=janela)
             return
         try:
-            venda = api_detalhes_venda(int(selecao[0])) if api_habilitada() else detalhes_venda(int(selecao[0]))
+            venda = cast(
+                dict[str, Any] | None,
+                api_detalhes_venda(int(selecao[0]))
+                if api_habilitada()
+                else detalhes_venda(int(selecao[0])),
+            )
             if not venda:
                 messagebox.showerror("Venda não encontrada", "Atualize o histórico e tente novamente.", parent=janela)
                 return
@@ -123,22 +129,24 @@ def tela_historico():
                 bg="#f0f0f0",
             ).pack(anchor=tk.W, padx=18, pady=16)
 
-            colunas_itens = ("Produto", "Categoria", "Quantidade", "Preço unitário", "Custo unitário", "Subtotal")
+            colunas_itens = ("ID produto", "Produto", "Categoria", "Quantidade", "Preço unitário", "Custo unitário", "Subtotal")
             itens = ttk.Treeview(detalhe, columns=colunas_itens, show="headings", height=12)
             for coluna in colunas_itens:
-                itens.heading(coluna, text=coluna)
-            itens.column("Produto", width=300, anchor=tk.W)
-            itens.column("Categoria", width=150, anchor=tk.W)
-            itens.column("Quantidade", width=110, anchor=tk.CENTER)
-            itens.column("Preço unitário", width=140, anchor=tk.E)
-            itens.column("Custo unitário", width=140, anchor=tk.E)
-            itens.column("Subtotal", width=140, anchor=tk.E)
+                itens.heading(coluna, text=coluna, anchor=tk.CENTER)
+            itens.column("ID produto", width=85, anchor=tk.CENTER, stretch=True)
+            itens.column("Produto", width=300, anchor=tk.CENTER, stretch=True)
+            itens.column("Categoria", width=150, anchor=tk.CENTER, stretch=True)
+            itens.column("Quantidade", width=110, anchor=tk.CENTER, stretch=True)
+            itens.column("Preço unitário", width=140, anchor=tk.CENTER, stretch=True)
+            itens.column("Custo unitário", width=140, anchor=tk.CENTER, stretch=True)
+            itens.column("Subtotal", width=140, anchor=tk.CENTER, stretch=True)
             itens.pack(fill=tk.BOTH, expand=True, padx=18, pady=8)
             for item in venda["itens"]:
                 itens.insert(
                     "",
                     tk.END,
                     values=(
+                        item["produto_id"],
                         item["produto"],
                         item["categoria"],
                         item["quantidade"],

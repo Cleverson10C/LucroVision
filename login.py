@@ -1,6 +1,8 @@
 from ui_compat import tk
 from tkinter import messagebox
 from database import conectar
+from PIL import Image
+from customtkinter import CTkImage
 import dashboard
 import vendas
 import logging
@@ -153,7 +155,7 @@ def cadastrar_usuario():
     janela_cadastro.geometry("450x330")
     # janela_cadastro.resizable(False, False)
     janela_cadastro.configure(bg="#f0f0f0")
-    
+
     tk.Label(janela_cadastro, text="Cadastro de Usuário", font=("Arial", 14, "bold"), 
              bg="#f0f0f0").pack(pady=10)
     
@@ -200,8 +202,8 @@ def tela_login():
             logger.info("Usuario '%s' autenticado com perfil '%s'.", nome_usuario, perfil)
             messagebox.showinfo("Login", "Login realizado com sucesso!")
             if perfil == "admin":
-                janela_login.destroy()
-                dashboard.abrir_dashboard()
+                janela_login.withdraw()
+                dashboard.abrir_dashboard(master=janela_login)
             elif perfil == "caixa":
                 janela_login.withdraw()
                 vendas.tela_vendas(ao_fechar=janela_login.destroy)
@@ -215,28 +217,85 @@ def tela_login():
             messagebox.showerror("Erro", "Usuário ou senha inválidos.")
 
     janela_login = tk.Tk()
-    janela_login.title("Login - Sistema Gerenciamento")
-    janela_login.geometry("450x320")
-    # janela_login.resizable(False, False)
-    janela_login.configure(bg="#f0f0f0")
+    janela_login.title("Login - LucroVision")
+    janela_login.geometry("580x620")
+    janela_login.minsize(520, 620)
+    janela_login.configure(bg="#F0F2F5")
 
-    tk.Label(janela_login, text="Gerenciamento de Usuários", font=("Segoe UI", 20, "bold"),
-             bg="#f0f0f0").pack(pady=15)
+    logo_login = None
+    try:
+        caminho_logo = dashboard.obter_caminho_recurso("Logo.png")
+        imagem_logo = Image.open(caminho_logo).convert("RGBA")
+        imagem_logo.thumbnail((88, 88), Image.Resampling.LANCZOS)
+        logo_login = CTkImage(light_image=imagem_logo, dark_image=imagem_logo, size=imagem_logo.size)
+    except Exception:
+        logger.exception("Não foi possível carregar a logo na tela de login")
 
-    tk.Label(janela_login, text="Usuário:", font=("Arial", 15, "bold"), bg="#f0f0f0").pack(pady=5)
-    campo_usuario = tk.Entry(janela_login, width=300, height=40)
-    campo_usuario.pack()
+    quadro_central = tk.Frame(janela_login, bg="#F0F2F5")
+    quadro_central.pack(fill=tk.BOTH, expand=True, padx=36, pady=28)
 
-    tk.Label(janela_login, text="Senha:", font=("Arial", 15, "bold"), bg="#f0f0f0").pack(pady=5)
-    campo_senha = tk.Entry(janela_login, width=300, height=40, show="*")
-    campo_senha.pack()
+    cartao_login = tk.Frame(quadro_central, bg="white", corner_radius=20)
+    cartao_login.pack(fill=tk.BOTH, expand=True)
 
-    # Permitir Enter para fazer login
-    campo_senha.bind('<Return>', lambda event: autenticar_usuario())
+    if logo_login is not None:
+        tk.Label(cartao_login, text="", image=logo_login, bg="white").pack(pady=(24, 14))
+    else:
+        marca = tk.Frame(cartao_login, bg="#2563EB", corner_radius=18, width=68, height=68)
+        marca.pack(pady=(30, 14))
+        marca.pack_propagate(False)
+        tk.Label(marca, text="LV", font=("Segoe UI", 24, "bold"), bg="#2563EB", fg="white").pack(
+            expand=True
+        )
 
-    tk.Button(janela_login, text="Entrar", command=autenticar_usuario,
-             width=100, height=40, bg="#3498db", fg="white", font=("Segoe UI", 16, "bold"),
-             padx=40, pady=8).pack(pady=20)
+    tk.Label(
+        cartao_login,
+        text="Acessar LucroVision",
+        font=("Segoe UI", 25, "bold"),
+        bg="white",
+        fg="#172B4D",
+    ).pack(pady=(0, 4))
+    tk.Label(
+        cartao_login,
+        text="Entre com seu usuário e senha",
+        font=("Segoe UI", 15),
+        bg="white",
+        fg="#64748B",
+    ).pack(pady=(0, 24))
+
+    formulario = tk.Frame(cartao_login, bg="white")
+    formulario.pack(fill=tk.X, padx=42)
+    tk.Label(formulario, text="Usuário", font=("Segoe UI", 15, "bold"), bg="white", fg="#334155").pack(
+        anchor=tk.W, pady=(0, 6)
+    )
+    campo_usuario = tk.Entry(formulario, height=46, font=("Segoe UI", 16), placeholder_text="Digite seu usuário")
+    campo_usuario.pack(fill=tk.X, pady=(0, 18))
+
+    tk.Label(formulario, text="Senha", font=("Segoe UI", 15, "bold"), bg="white", fg="#334155").pack(
+        anchor=tk.W, pady=(0, 6)
+    )
+    campo_senha = tk.Entry(
+        formulario,
+        height=46,
+        font=("Segoe UI", 16),
+        show="*",
+        placeholder_text="Digite sua senha",
+    )
+    campo_senha.pack(fill=tk.X)
+
+    campo_usuario.bind("<Return>", lambda evento: campo_senha.focus_set())
+    campo_senha.bind("<Return>", lambda evento: autenticar_usuario())
+
+    tk.Button(
+        formulario,
+        text="Entrar",
+        command=autenticar_usuario,
+        height=50,
+        bg="#2563EB",
+        fg="white",
+        hover_color="#1D4ED8",
+        font=("Segoe UI", 17, "bold"),
+        corner_radius=12,
+    ).pack(fill=tk.X, pady=(24, 18))
     
     inicializacao_pendente = False
     try:
@@ -249,8 +308,26 @@ def tela_login():
     except Exception:
         logger.exception("Não foi possível consultar estado de configuração inicial")
     if inicializacao_pendente:
-        tk.Label(janela_login, text="Primeira configuração: crie a conta administradora.", bg="#f0f0f0", font=("Segoe UI", 15, "bold")).pack()
-        tk.Button(janela_login, text="Criar administrador", command=cadastrar_usuario,
-                  bg="#27ae60", fg="white", font=("Segoe UI", 15, "bold"), padx=20, pady=5).pack(pady=5)
+        tk.Label(
+            formulario,
+            text="Primeiro acesso: crie a conta administradora.",
+            bg="white",
+            fg="#64748B",
+            font=("Segoe UI", 14, "bold"),
+            wraplength=430,
+        ).pack(anchor=tk.W, pady=(2, 8))
+        tk.Button(
+            formulario,
+            text="Criar administrador",
+            command=cadastrar_usuario,
+            height=46,
+            bg="#15803D",
+            fg="white",
+            hover_color="#166534",
+            font=("Segoe UI", 16, "bold"),
+            corner_radius=12,
+        ).pack(fill=tk.X, pady=(0, 26))
+
+    campo_usuario.focus_set()
 
     janela_login.mainloop()

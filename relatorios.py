@@ -5,38 +5,96 @@ from relatorios_data import obter_dados_relatorios
 logger = logging.getLogger(__name__)
 
 
+def _formatar_reais(valor):
+    return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _adicionar_linha(lista, texto, tipo="normal"):
+    lista.insert(tk.END, texto)
+    indice = tk.END
+    estilos = {
+        "periodo": {"background": "#E8EEF7", "foreground": "#172B4D"},
+        "total": {"background": "#E8F3EA", "foreground": "#166534"},
+        "normal": {"background": "#FFFFFF", "foreground": "#1F2937"},
+        "vazio": {"background": "#FFFFFF", "foreground": "#64748B"},
+    }
+    lista.itemconfigure(indice, **estilos[tipo])
+
+
 def tela_relatorios():
-    """Cria e exibe a tela de relatórios de lucratividade"""
+    """Cria e exibe a tela de relatórios de lucratividade."""
     logger.info("Tela de relatorios aberta")
     janela_relatorios = tk.Toplevel()
     janela_relatorios.title("Relatórios de Lucratividade")
-    janela_relatorios.geometry("1050x780")
+    janela_relatorios.geometry("900x750")
+    janela_relatorios.minsize(900, 600)
+    janela_relatorios.configure(bg="#F0F2F5")
+    for coluna in range(2):
+        janela_relatorios.grid_columnconfigure(coluna, weight=1, uniform="paineis")
+    janela_relatorios.grid_rowconfigure(1, weight=1)
 
-    # Secao de Lucro Mensal
-    tk.Label(janela_relatorios, text="Lucro Mensal", font=("Segoe UI", 19, "bold")).pack(pady=8)
-    frame_mensal = tk.Frame(janela_relatorios)
-    frame_mensal.pack(pady=5, padx=10, fill=tk.BOTH, expand=True)
+    cabecalho = tk.Frame(janela_relatorios, bg="white", corner_radius=14)
+    cabecalho.grid(row=0, column=0, columnspan=2, sticky="ew", padx=20, pady=(20, 12))
+    tk.Label(
+        cabecalho,
+        text="Relatórios de Lucratividade",
+        font=("Segoe UI", 24, "bold"),
+        bg="white",
+        fg="#172B4D",
+    ).pack(anchor=tk.W, padx=20, pady=(14, 2))
+    tk.Label(
+        cabecalho,
+        text="Acompanhe os lucros por produto, categoria e período.",
+        font=("Segoe UI", 15),
+        bg="white",
+        fg="#64748B",
+    ).pack(anchor=tk.W, padx=20, pady=(0, 14))
 
-    scrollbar_mensal = tk.Scrollbar(frame_mensal)
-    scrollbar_mensal.pack(side=tk.RIGHT, fill=tk.Y)
+    area_relatorios = tk.Frame(janela_relatorios, bg="#F0F2F5")
+    area_relatorios.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=20, pady=(0, 20))
+    for coluna in range(2):
+        area_relatorios.grid_columnconfigure(coluna, weight=1, uniform="paineis")
+    area_relatorios.grid_rowconfigure(0, weight=1)
 
-    lista_lucros_mensais = tk.Listbox(frame_mensal, width=80, height=12, font=("Segoe UI", 14),
-                                      background="#FFFFFF", foreground="#1F2937", yscrollcommand=scrollbar_mensal.set)
-    lista_lucros_mensais.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-    scrollbar_mensal.config(command=lista_lucros_mensais.yview)
+    def criar_painel(parent, coluna, titulo, descricao):
+        painel = tk.Frame(parent, bg="white", corner_radius=14)
+        painel.grid(row=0, column=coluna, sticky="nsew", padx=(0, 8) if coluna == 0 else (8, 0))
+        painel.grid_columnconfigure(0, weight=1)
+        painel.grid_rowconfigure(2, weight=1)
+        tk.Label(painel, text=titulo, font=("Segoe UI", 20, "bold"), bg="white", fg="#172B4D").grid(
+            row=0, column=0, sticky=tk.W, padx=18, pady=(16, 2)
+        )
+        tk.Label(painel, text=descricao, font=("Segoe UI", 14), bg="white", fg="#64748B").grid(
+            row=1, column=0, sticky=tk.W, padx=18, pady=(0, 10)
+        )
+        frame_lista = tk.Frame(painel, bg="white")
+        frame_lista.grid(row=2, column=0, sticky="nsew", padx=14, pady=(0, 14))
+        frame_lista.grid_columnconfigure(0, weight=1)
+        frame_lista.grid_rowconfigure(0, weight=1)
+        scrollbar = tk.Scrollbar(frame_lista)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        lista = tk.Listbox(
+            frame_lista,
+            font=("Segoe UI", 16),
+            background="#FFFFFF",
+            foreground="#1F2937",
+            selectbackground="#C7DBF8",
+            selectforeground="#172B4D",
+            activestyle="none",
+            borderwidth=0,
+            highlightthickness=0,
+            yscrollcommand=scrollbar.set,
+        )
+        lista.grid(row=0, column=0, sticky="nsew")
+        scrollbar.config(command=lista.yview)
+        return lista
 
-    # Secao de Lucro Anual
-    tk.Label(janela_relatorios, text="Lucro Anual", font=("Segoe UI", 19, "bold")).pack(pady=10)
-    frame_anual = tk.Frame(janela_relatorios)
-    frame_anual.pack(pady=5, padx=10, fill=tk.BOTH, expand=True)
-
-    scrollbar_anual = tk.Scrollbar(frame_anual)
-    scrollbar_anual.pack(side=tk.RIGHT, fill=tk.Y)
-
-    lista_lucros_anuais = tk.Listbox(frame_anual, width=80, height=12, font=("Segoe UI", 14),
-                                     background="#FFFFFF", foreground="#1F2937", yscrollcommand=scrollbar_anual.set)
-    lista_lucros_anuais.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-    scrollbar_anual.config(command=lista_lucros_anuais.yview)
+    lista_lucros_mensais = criar_painel(
+        area_relatorios, 0, "Lucro Mensal", "Lucro por produto, agrupado por mês"
+    )
+    lista_lucros_anuais = criar_painel(
+        area_relatorios, 1, "Lucro Anual", "Lucro por categoria, agrupado por ano"
+    )
 
     try:
         dados_relatorio = obter_dados_relatorios()
@@ -56,54 +114,76 @@ def tela_relatorios():
         for mes_ano, nome_produto, lucro_produto in resultados_mensais_produtos:
             ano, mes = mes_ano.split("-")
             mes_formatado = f"{mes}/{ano}"
-
             if mes_ano != mes_anterior:
                 if mes_anterior is not None:
-                    total_formatado = f"{totais_por_mes[mes_anterior]:,.2f}"
-                    lista_lucros_mensais.insert(tk.END, f"  {'─' * 120}")
-                    lista_lucros_mensais.insert(tk.END, f"  TOTAL {mes_anterior_formatado}: R$ {total_formatado}")
-                    lista_lucros_mensais.insert(tk.END, "")
-
-                lista_lucros_mensais.insert(tk.END, f"▼ {mes_formatado}")
+                    _adicionar_linha(
+                        lista_lucros_mensais,
+                        f"TOTAL {mes_anterior_formatado}   {_formatar_reais(totais_por_mes[mes_anterior])}",
+                        "total",
+                    )
+                    _adicionar_linha(lista_lucros_mensais, "")
+                _adicionar_linha(lista_lucros_mensais, f"▾  {mes_formatado}", "periodo")
                 mes_anterior = mes_ano
                 mes_anterior_formatado = mes_formatado
-
-            lucro_formatado = f"{lucro_produto:,.2f}"
-            lista_lucros_mensais.insert(tk.END, f"  • {nome_produto}: R$ {lucro_formatado}")
+            _adicionar_linha(
+                lista_lucros_mensais,
+                f"    {nome_produto}   {_formatar_reais(lucro_produto)}",
+            )
 
         if mes_anterior is not None:
-            total_formatado = f"{totais_por_mes[mes_anterior]:,.2f}"
-            lista_lucros_mensais.insert(tk.END, f"  {'─' * 120}")
-            lista_lucros_mensais.insert(tk.END, f"  TOTAL {mes_anterior_formatado}: R$ {total_formatado}")
+            _adicionar_linha(
+                lista_lucros_mensais,
+                f"TOTAL {mes_anterior_formatado}   {_formatar_reais(totais_por_mes[mes_anterior])}",
+                "total",
+            )
+        elif not resultados_totais_mensais:
+            _adicionar_linha(lista_lucros_mensais, "Nenhum lucro mensal registrado.", "vazio")
+        else:
+            for mes_ano, total in resultados_totais_mensais:
+                ano, mes = mes_ano.split("-")
+                _adicionar_linha(lista_lucros_mensais, f"▾  {mes}/{ano}", "periodo")
+                _adicionar_linha(lista_lucros_mensais, f"TOTAL {mes}/{ano}   {_formatar_reais(total)}", "total")
 
         logger.info(
             "Relatorio anual carregado: categorias_ano=%s, totais_ano=%s",
             len(resultados_anuais_categorias),
             len(resultados_totais_anuais),
         )
-
         totais_por_ano = {ano: lucro for ano, lucro in resultados_totais_anuais}
         ano_anterior = None
         for ano, categoria, lucro_categoria in resultados_anuais_categorias:
             if ano != ano_anterior:
                 if ano_anterior is not None:
-                    total_formatado = f"{totais_por_ano[ano_anterior]:,.2f}"
-                    lista_lucros_anuais.insert(tk.END, f"  {'─' * 120}")
-                    lista_lucros_anuais.insert(tk.END, f"  TOTAL {ano_anterior}: R$ {total_formatado}")
-                    lista_lucros_anuais.insert(tk.END, "")
-
-                lista_lucros_anuais.insert(tk.END, f"▼ {ano}")
+                    _adicionar_linha(
+                        lista_lucros_anuais,
+                        f"TOTAL {ano_anterior}   {_formatar_reais(totais_por_ano[ano_anterior])}",
+                        "total",
+                    )
+                    _adicionar_linha(lista_lucros_anuais, "")
+                _adicionar_linha(lista_lucros_anuais, f"▾  {ano}", "periodo")
                 ano_anterior = ano
-
-            lucro_formatado = f"{lucro_categoria:,.2f}"
-            lista_lucros_anuais.insert(tk.END, f"  • {categoria}: R$ {lucro_formatado}")
+            _adicionar_linha(
+                lista_lucros_anuais,
+                f"    {categoria}   {_formatar_reais(lucro_categoria)}",
+            )
 
         if ano_anterior is not None:
-            total_formatado = f"{totais_por_ano[ano_anterior]:,.2f}"
-            lista_lucros_anuais.insert(tk.END, f"  {'─' * 120}")
-            lista_lucros_anuais.insert(tk.END, f"  TOTAL {ano_anterior}: R$ {total_formatado}")
+            _adicionar_linha(
+                lista_lucros_anuais,
+                f"TOTAL {ano_anterior}   {_formatar_reais(totais_por_ano[ano_anterior])}",
+                "total",
+            )
+        elif not resultados_totais_anuais:
+            _adicionar_linha(lista_lucros_anuais, "Nenhum lucro anual registrado.", "vazio")
+        else:
+            for ano, total in resultados_totais_anuais:
+                _adicionar_linha(lista_lucros_anuais, f"▾  {ano}", "periodo")
+                _adicionar_linha(lista_lucros_anuais, f"TOTAL {ano}   {_formatar_reais(total)}", "total")
 
         logger.info("Montagem dos relatorios concluida")
-    except Exception:
+    except Exception as erro:
         logger.exception("Falha ao montar relatorios")
+        _adicionar_linha(lista_lucros_mensais, f"Não foi possível carregar os relatórios: {erro}", "vazio")
+        _adicionar_linha(lista_lucros_anuais, f"Não foi possível carregar os relatórios: {erro}", "vazio")
+
     return janela_relatorios

@@ -13,6 +13,13 @@ _ctk.set_default_color_theme("blue")
 
 def _adaptar_opcoes(opcoes: dict[str, Any]) -> dict[str, Any]:
     opcoes = dict(opcoes)
+    fonte = opcoes.get("font")
+    if isinstance(fonte, (tuple, list)) and fonte:
+        nome_fonte = "Segoe UI"
+        tamanho = fonte[1] if len(fonte) > 1 and isinstance(fonte[1], (int, float)) else 16
+        opcoes["font"] = (nome_fonte, max(14, int(tamanho)), *fonte[2:])
+    elif isinstance(fonte, str):
+        opcoes["font"] = ("Segoe UI", 16)
     if "bg" in opcoes:
         opcoes["fg_color"] = opcoes.pop("bg")
     if "fg" in opcoes:
@@ -69,6 +76,7 @@ class _Frame(_ctk.CTkFrame):
 
 class _Label(_ctk.CTkLabel):
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("font", ("Segoe UI", 16))
         super().__init__(*args, **_adaptar_opcoes(kwargs))
 
     def configure(self, cnf: Any = None, **kwargs: Any) -> Any:
@@ -79,6 +87,7 @@ class _Label(_ctk.CTkLabel):
 
 class _Button(_ctk.CTkButton):
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("font", ("Segoe UI", 16))
         super().__init__(*args, **_adaptar_opcoes(kwargs))
 
     def configure(self, cnf: Any = None, **kwargs: Any) -> Any:
@@ -89,6 +98,7 @@ class _Button(_ctk.CTkButton):
 
 class _Entry(_ctk.CTkEntry):
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("font", ("Segoe UI", 16))
         super().__init__(*args, **_adaptar_opcoes(kwargs))
 
     def configure(self, cnf: Any = None, **kwargs: Any) -> Any:
@@ -99,6 +109,7 @@ class _Entry(_ctk.CTkEntry):
 
 class _RadioButton(_ctk.CTkRadioButton):
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("font", ("Segoe UI", 16))
         super().__init__(*args, **_adaptar_opcoes(kwargs))
 
     def configure(self, cnf: Any = None, **kwargs: Any) -> Any:
@@ -109,6 +120,7 @@ class _RadioButton(_ctk.CTkRadioButton):
 
 class _OptionMenu(_ctk.CTkOptionMenu):
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("font", ("Segoe UI", 16))
         super().__init__(*args, **_adaptar_opcoes(kwargs))
 
     def configure(self, cnf: Any = None, **kwargs: Any) -> Any:
@@ -152,15 +164,15 @@ def configurar_tabelas() -> None:
         background="#FFFFFF",
         fieldbackground="#FFFFFF",
         foreground="#1F2937",
-        rowheight=36,
+        rowheight=44,
         borderwidth=0,
-        font=("Segoe UI", 12),
+        font=("Segoe UI", 16),
     )
     estilo.configure(
         "Treeview.Heading",
         background="#E8EEF7",
         foreground="#172B4D",
-        font=("Segoe UI", 12, "bold"),
+        font=("Segoe UI", 15, "bold"),
         relief="flat",
     )
     estilo.map("Treeview", background=[("selected", "#C7DBF8")], foreground=[("selected", "#172B4D")])
