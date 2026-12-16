@@ -1,8 +1,15 @@
-# LucroVision
+# 📦 LucroVision
+
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![CustomTkinter](https://img.shields.io/badge/CustomTkinter-527866?style=for-the-badge)
+![FastAPI](https://img.shields.io/badge/FastAPI-00796B?style=for-the-badge&logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+
+## 📋 Sobre o projeto
 
 Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A interface usa CustomTkinter, os dados ficam em SQLite e a API FastAPI permite compartilhar o mesmo banco entre o computador administrativo e os caixas.
 
-## Recursos
+## ✨ Funcionalidades
 
 - Interface desktop com tema claro, controles arredondados e tabelas formatadas.
 - Login com senhas protegidas por PBKDF2-SHA256 e migração de senhas antigas no primeiro acesso.
@@ -19,7 +26,7 @@ Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A i
 - API central para compartilhar dados entre computadores na rede local.
 - Cópia de segurança consistente do banco, automática a cada 24 horas.
 
-## Tecnologias
+## 🛠️ Tecnologias
 
 - Python 3.10 ou superior
 - CustomTkinter 6.0.0 e Tkinter/Tcl-Tk
@@ -28,7 +35,7 @@ Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A i
 - Requests e Pillow
 - cx_Freeze para gerar executáveis Windows
 
-## Instalação para desenvolvimento
+## ⚙️ Instalação para desenvolvimento
 
 No Windows, abra o PowerShell na pasta do projeto:
 
@@ -100,7 +107,7 @@ Antes de migrar o banco, o LucroVision cria um snapshot SQLite consistente em `b
 
 As tabelas são criadas e migradas na inicialização. Em bancos existentes sem perfil de usuário, a migração atribui `admin` ao usuário mais antigo e `caixa` aos demais. O histórico antigo de vendas é preservado e importado: cada linha antiga vira uma venda legada individual. Como o formato anterior não guardava operador, pagamento nem preços da época, esses registros aparecem como **Histórico legado** e usam preço/custo atuais do produto como estimativa; relatórios novos usam snapshots reais. Faça uma cópia externa do banco antes da primeira atualização.
 
-## Testes
+## 🧪 Testes
 
 Execute os testes automatizados na pasta do projeto:
 
@@ -126,7 +133,7 @@ python setup_caixa.py build
 
 O build inclui CustomTkinter e os arquivos de tema necessários. Para o caixa, ajuste o IP no arquivo `iniciar_caixa.bat` antes de distribuir.
 
-## Estrutura
+## 🗂️ Estrutura do projeto
 
 ```text
 main.py              Inicialização, login e direcionamento por perfil
@@ -146,6 +153,14 @@ licenses/            Avisos de licenças de terceiros
 tests/               Testes automatizados existentes
 ```
 
-## Licenças de terceiros
+## 📄 Licenças de terceiros
 
 CustomTkinter é distribuído sob licença MIT. A licença e o aviso de copyright estão em [`licenses/customtkinter-MIT.txt`](licenses/customtkinter-MIT.txt) e devem acompanhar as distribuições do software. Consulte também as licenças das demais dependências incluídas no executável.
+
+## 👨‍💻 Desenvolvedor
+
+**Cleverson dos Passos**
+
+[![GitHub](https://img.shields.io/badge/GitHub-Cleverson10C-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Cleverson10C)
+[![Portfólio](https://img.shields.io/badge/Portf%C3%B3lio-www.cleversondev.com.br-0F766E?style=for-the-badge)](https://www.cleversondev.com.br/)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Cleverson%20dos%20Passos-0A66C2?style=for-the-badge)](https://www.linkedin.com/in/cleverson-dos-passos/)
