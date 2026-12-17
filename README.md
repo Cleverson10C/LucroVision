@@ -1,5 +1,10 @@
 # 📦 LucroVision
 
+<p align="center">
+  <a href="docs/images/lucrovision.webp"><img src="docs/images/lucrovision.webp" alt="Painel administrativo do LucroVision com indicadores de estoque" width="47%"></a>
+  <a href="docs/images/lucrovision-venda.webp"><img src="docs/images/lucrovision-venda.webp" alt="Tela de vendas do LucroVision com quatro produtos adicionados" width="47%"></a>
+</p>
+
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![CustomTkinter](https://img.shields.io/badge/CustomTkinter-527866?style=for-the-badge)
 ![FastAPI](https://img.shields.io/badge/FastAPI-00796B?style=for-the-badge&logo=fastapi&logoColor=white)
