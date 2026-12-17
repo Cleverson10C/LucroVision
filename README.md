@@ -12,7 +12,16 @@
 
 ## 📋 Sobre o projeto
 
-Sistema desktop para gestão de produtos, estoque e vendas, feito em Python. A interface usa CustomTkinter, os dados ficam em SQLite e a API FastAPI permite compartilhar o mesmo banco entre o computador administrativo e os caixas.
+O **LucroVision** é um sistema desktop para lojas que precisam registrar vendas no caixa e acompanhar o estoque na administração. Os dois perfis podem trabalhar com a mesma base na rede local.
+
+### Como funciona na prática
+
+1. Na administração, cadastre produtos, preços e estoques mínimos. O painel mostra itens com estoque baixo, produtos próximos do vencimento e indicadores de vendas.
+2. No caixa, adicione os produtos e registre a forma de pagamento. Ao concluir a venda, o sistema valida os itens, atualiza o estoque e mantém os preços e as quantidades daquele atendimento no histórico.
+
+### Como o projeto é construído
+
+A interface usa CustomTkinter, o banco é SQLite e uma API FastAPI liga o caixa ao servidor. O registro da venda e a baixa de estoque são feitos na mesma transação.
 
 ## ✨ Funcionalidades
 
