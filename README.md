@@ -150,21 +150,27 @@ O build inclui CustomTkinter e os arquivos de tema necessários. Para o caixa, a
 ## 🗂️ Estrutura do projeto
 
 ```text
-main.py              Inicialização, login e direcionamento por perfil
-caixa_main.py        Login via API e entrada focada em vendas
-ui_compat.py         Tema e adaptação dos widgets CustomTkinter
-dashboard.py         Dashboard administrativo
-cadastro_produto.py  Cadastro de produtos
-vendas.py            Registro de vendas
-estoque.py           Consulta e filtros do estoque
-relatorios.py        Relatórios de lucratividade
-historico_vendas.py Consulta administrativa do histórico de vendas
-api_server.py        API central FastAPI
-api_client.py        Cliente da API
-database.py          SQLite, migrações e backups
-security.py          Hash e validação de senhas
-licenses/            Avisos de licenças de terceiros
-tests/               Testes automatizados existentes
+LucroVision/
+├── main.py              # Inicializa a aplicação com login e direcionamento por perfil
+├── caixa_main.py        # Inicia o caixa com login pela API
+├── login.py             # Interface de autenticação do sistema
+├── ui_compat.py         # Tema e adaptação dos widgets CustomTkinter
+├── dashboard.py         # Painel administrativo e indicadores
+├── cadastro_produto.py  # Interface de cadastro e edição de produtos
+├── vendas.py            # Interface de registro de vendas
+├── vendas_service.py    # Validação e gravação da venda com baixa de estoque
+├── estoque.py           # Consulta e filtros de estoque
+├── relatorios.py        # Interface dos relatórios de lucratividade
+├── relatorios_data.py   # Consulta e consolidação dos dados dos relatórios
+├── historico_vendas.py  # Consulta administrativa do histórico de vendas
+├── api_server.py        # API FastAPI para o servidor da loja
+├── api_client.py        # Cliente HTTP usado pelas aplicações desktop
+├── database.py          # Banco SQLite, migrações e backups
+├── security.py          # Hash e validação de senhas
+├── licenses/            # Avisos de licenças de terceiros
+├── tests/               # Testes de estoque, login, relatórios e vendas
+├── requirements.txt     # Dependências Python
+└── README.md            # Documentação do projeto
 ```
 
 ## 📄 Licenças de terceiros
